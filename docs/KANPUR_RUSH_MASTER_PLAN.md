@@ -71,6 +71,8 @@ Chapter card → ride → one phone call → twist or chase → drop → result 
 
 ## Milestones
 
+Every model to build is in [the asset list](KANPUR_RUSH_ASSET_LIST.md).
+
 Finish Chapter 1 to final quality before touching the other six. One milestone at a time; the next
 starts after the user has played it and approved.
 

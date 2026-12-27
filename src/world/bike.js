@@ -6,7 +6,7 @@
  * - Ground contact strictly at y = 0 (bottom of both tires tangent to y = 0).
  * - Zero imports from other src/world/* modules.
  * - Distinct multi-part PBR silhouettes for:
- *     1. `splendor_desi` — classic glossy black/silver commuter w/ crimson & gold pin-stripes
+ *     1. `splendor_desi` — orange delivery commuter w/ teal & cream stripes (hero bike)
  *     2. `pulsing_150`   — sporty crimson & gunmetal streetfighter fairing
  *     3. `ganga_cruiser` — chunky saffron-copper cruiser w/ chrome exhaust & windshield
  */
@@ -777,13 +777,13 @@ function getBikeProfile(spec) {
     };
   }
 
-  // Classic Splendor Desi: glossy obsidian black & silver with red/gold pin-stripes
+  // Splendor Desi hero bike: orange with teal/cream stripes (these colours show only until the GLB loads)
   return {
     id: 'splendor_desi',
-    tankColor: '#181a1f',
+    tankColor: '#f26a12',
     frameColor: '#262a31',
-    fenderColor: '#1c1f25',
-    sidePanelColor: '#20232a',
+    fenderColor: '#f26a12',
+    sidePanelColor: '#f26a12',
     stripePrimary: specBody ?? '#b91c1c',
     stripeAccent: specAccent ?? '#facc15',
     wheelStyle: 'spoked',
@@ -800,9 +800,9 @@ function getBikeProfile(spec) {
     handleWidth: 0.72,
     handleY: 1.02,
     handleZOffset: 0.09,
-    pegX: 0.24,
+    pegX: 0.20,
     pegY: 0.30,
-    pegZ: 0.04,
+    pegZ: 0.13,
     riderLeanForward: 0.18,
     jacketColor: '#d49b28', // authentic mustard Indian commuter windbreaker
     jacketAccent: '#0f766e',
@@ -819,6 +819,32 @@ function getBikeProfile(spec) {
     hasCrashGuard: true,
     headlightStyle: 'round',
   };
+}
+
+/**
+ * GLB bike models. `grip` is relative to the `motorcycle_steering` node and `tip` (exhaust) to the
+ * model root, both in model space (+X left, +Z forward) before scaling.
+ */
+const BIKE_MODELS = Object.freeze({
+  // Built in Blender from tools/blender/hero_bike.py; carries its own delivery box and paint.
+  splendor_desi: Object.freeze({
+    url: './models/kanpur/hero_bike.glb',
+    grip: [0.30, 0.169, -0.108],
+    tip: [-0.1725, 0.412, -0.995],
+    tail: [0, 0.795, -1.036],
+    plate: [0, 0.625, -1.075],
+    hasBox: true,
+  }),
+  default: Object.freeze({
+    url: './models/grab3d/motorcycle.glb',
+    grip: [0.35, 0.195, -0.18],
+    tip: [-0.20, 0.34, -0.96],
+    hasBox: false,
+  }),
+});
+
+export function getBikeModelUrl(bikeId) {
+  return (BIKE_MODELS[bikeId] ?? BIKE_MODELS.default).url;
 }
 
 // ---------------------------------------------------------------------------
@@ -2416,7 +2442,8 @@ export function createBike(spec = {}, assets = null) {
   // -------------------------------------------------------------------------
   // Draw-Call Batching (merge static same-material meshes inside rigid pivots)
   // -------------------------------------------------------------------------
-  const dynamicArmMeshes = new Set([armSegIM, elbowIM, handIM]);
+  // Arms move every frame; tail lens and plate are re-seated on the GLB bike
+  const unmergedMeshes = new Set([armSegIM, elbowIM, handIM, tailLens, plateMesh]);
   mergeStaticSubtree(rearWheelSpin, trackGeo);
   mergeStaticSubtree(frontWheelSpin, trackGeo);
   mergeStaticSubtree(riderRoot, trackGeo, { stopGroups: new Set([torsoPivot]) });
@@ -2429,7 +2456,7 @@ export function createBike(spec = {}, assets = null) {
   });
   mergeStaticSubtree(chassisPivot, trackGeo, {
     stopGroups: new Set([steeringPivot, riderRoot, hornWaveGroup, puffGroup, exhaustTipAnchor]),
-    skipObjects: dynamicArmMeshes,
+    skipObjects: unmergedMeshes,
     mergeAcrossShadows: true,
   });
 
@@ -2557,8 +2584,8 @@ export function createBike(spec = {}, assets = null) {
   }
 
   // -------------------------------------------------------------------------
-  // Sculpted CC0 Motorcycle GLB Upgrade (Grab3D motorcycle.glb, safe fallback)
-  // Keeps riderRoot, deliveryBoxGroup, tailLens, brakeFlare & HSRP plate intact.
+  // GLB Motorcycle Upgrade (see BIKE_MODELS; procedural bike is the safe fallback)
+  // Keeps rider, arms, exhaust/horn effects, tail light & HSRP plate; the box too unless the GLB has one.
   // -------------------------------------------------------------------------
   let glbFrontWheel = null;
   let glbRearWheel = null;
@@ -2566,15 +2593,23 @@ export function createBike(spec = {}, assets = null) {
   let glbLoaded = false;
 
   if (assets && typeof assets.loadGLB === 'function') {
+    const bikeModel = BIKE_MODELS[profile.id] ?? BIKE_MODELS.default;
     const keepOnGLB = new Set([
       riderRoot,
-      deliveryBoxGroup,
-      tailHousing,
+      armSegIM,
+      elbowIM,
+      handIM,
+      hornWaveGroup,
+      puffGroup,
       tailLens,
       brakeFlare,
       plateMesh,
     ]);
-    Promise.resolve(assets.loadGLB('./models/grab3d/motorcycle.glb'))
+    if (!bikeModel.hasBox) {
+      keepOnGLB.add(deliveryBoxGroup);
+      keepOnGLB.add(tailHousing);
+    }
+    Promise.resolve(assets.loadGLB(getBikeModelUrl(profile.id)))
       .then((raw) => {
         if (disposed || !raw || raw.name?.startsWith('fallback:')) return;
         const model = raw;
@@ -2643,7 +2678,31 @@ export function createBike(spec = {}, assets = null) {
           }
         }
         rearWheelMount.visible = false;
+        frontWheelYaw.visible = false;
         chassisPivot.add(model);
+
+        // Hands follow the GLB handlebar; flame and smoke leave from the GLB exhaust
+        const toChassis = ([x, y, z]) =>
+          new THREE.Vector3(-x * targetScale, y * targetScale, -z * targetScale + model.position.z);
+        if (glbSteering) {
+          const [gx, gy, gz] = bikeModel.grip;
+          // Model is turned 180 degrees, so its +X is the rider's left (-X in game space)
+          glbSteering.add(gripAnchors.left, gripAnchors.right);
+          gripAnchors.left.position.set(gx, gy, gz);
+          gripAnchors.right.position.set(-gx, gy, gz);
+        }
+        chassisPivot.add(exhaustTipAnchor);
+        exhaustTipAnchor.position.copy(toChassis(bikeModel.tip));
+        if (bikeModel.tail) {
+          tailLens.position.copy(toChassis(bikeModel.tail));
+          brakeFlare.position.copy(tailLens.position);
+          brakeFlare.position.z += 0.06;
+        }
+        if (bikeModel.plate) {
+          plateMesh.position.copy(toChassis(bikeModel.plate));
+          plateMesh.scale.setScalar(0.8);
+        }
+        updateArmIK();
         glbLoaded = true;
       })
       .catch(() => {

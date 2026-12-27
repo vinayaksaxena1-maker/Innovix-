@@ -26,8 +26,9 @@ and the model order.
 1. Take one asset. Write down its reference image and its on-screen size at gameplay camera.
 2. Look for an existing file in `public/models/` first. For downloads, ask the user, and accept
    only CC0 or CC-BY with the source recorded in `THIRD_PARTY_LICENSES.md`.
-3. For custom models use the Blender tools, only if Blender is open and connected. If it is not, ask
-   the user to open it. Do not fall back to more primitives in code and call it finished.
+3. Build custom models with a Python script in `tools/blender/` (`kit.py` has the shared shapes), run by the
+   portable Blender in `D:/3d/tools/` with `--background`. No open window or connector is needed. Take the
+   next item from `docs/KANPUR_RUSH_ASSET_LIST.md`. Do not fall back to primitives in game code.
 4. Export GLB: metres, Y up, transforms applied, origin on the ground at the centre, no cameras or
    lights inside.
 5. Load it with `assets.loadGLB`, keeping the current procedural version as the fallback, as

@@ -27,7 +27,7 @@ export const BIKE_SPECS = Object.freeze({
     brakePower: 22,
     boostMultiplier: 1.28,
     boostDuration: 2.2,
-    colors: Object.freeze({ body: '#b91c1c', accent: '#facc15', box: '#ff7a00' }),
+    colors: Object.freeze({ body: '#f26a12', accent: '#0f9d8a', box: '#ff7a00' }),
   }),
   pulsing_150: Object.freeze({
     id: 'pulsing_150',

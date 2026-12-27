@@ -42,7 +42,7 @@ All runtime libraries, fonts, development tools, and vendored 3D assets used in 
 
 ## 4. Original Procedural Assets
 
-All custom Kanpur Rush procedural 3D meshes, `CanvasTexture` generators (cracked asphalt, Devanagari Hindi shop boards, Indian truck art panels, weathered building facades), mission definitions, and Web Audio synthesis are original work created for this project.
+All custom Kanpur Rush procedural 3D meshes, the hero delivery bike (`public/models/kanpur/hero_bike.glb`, built by `tools/blender/hero_bike.py`), `CanvasTexture` generators (cracked asphalt, Devanagari Hindi shop boards, Indian truck art panels, weathered building facades), mission definitions, and Web Audio synthesis are original work created for this project.
 
 ## 4. Vendored CC0 Photo-Scanned PBR Textures (Poly Haven)
 
@@ -63,3 +63,8 @@ All custom Kanpur Rush procedural 3D meshes, `CanvasTexture` generators (cracked
 | File Path (under `public/models/grab3d/`) | Source URL | Size | Notes |
 |---|---|---|---|
 | `motorcycle.glb` | `https://grab3d.com/dl/motorcycle/motorcycle.glb` | `1.9 MB` | Sculpted café-racer chassis, steering, spoked front/rear wheels (materials upgraded to chrome/clearcoat PBR in `src/world/bike.js`) |
+
+## Bablu rider (`public/models/kanpur/npc_bablu.glb`)
+
+Face, body proportions and skeleton are adapted from Quaternius "Universal Base Characters" (CC0 1.0). Clothes,
+helmet, shoes and riding pose are our own, built by `tools/blender/npc_bablu.py`.

@@ -35,7 +35,7 @@ import { createInputManager } from './core/input.js';
 import * as assets from './core/assets.js';
 import { createSeededRng, generateLevelLayout, validateLevelLayout } from './core/map_gen.js';
 
-import { createBike } from './world/bike.js';
+import { createBike, getBikeModelUrl } from './world/bike.js';
 import { createRoadSegment } from './world/road.js';
 import { createBuildingBlock } from './world/buildings.js';
 import { createProp } from './world/props.js';
@@ -1343,8 +1343,14 @@ async function bootstrap() {
   }
 
   // Load save + Devanagari fonts + CC0 Polyhaven PBR maps + Rapier WASM in parallel
+  const savePromise = loadSave();
   const [loadedSave] = await Promise.all([
-    loadSave(),
+    savePromise,
+    // Have the player's bike ready so the stand-in never shows; on a slow network start without it
+    Promise.race([
+      savePromise.then((s) => assets.loadGLB(getBikeModelUrl(s.selectedBike))),
+      new Promise((resolve) => setTimeout(resolve, 5000)),
+    ]),
     assets.preloadFonts(),
     assets.preloadPBRTextures(),
     initPhysics(),
