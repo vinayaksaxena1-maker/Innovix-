@@ -376,7 +376,7 @@ export function createHUD(rootEl, callbacks = {}) {
 
   const menuTopBar = createEl('div', 'kr-menu-topbar');
   const brand = createEl('div', 'kr-brand');
-  const brandBadge = createEl('span', 'kr-brand-tag', { text: 'v1.0 · KANPUR' });
+  const brandBadge = createEl('span', 'kr-brand-tag', { text: 'DELIVERY · DODGE · ESCAPE' });
   const brandTitle = createEl('h1', 'kr-brand-title', { text: 'KANPUR RUSH' });
   const brandSub = createEl('div', 'kr-brand-sub', { text: 'कानपुर रश' });
   brand.append(brandBadge, brandTitle, brandSub);
@@ -404,7 +404,7 @@ export function createHUD(rootEl, callbacks = {}) {
     type: 'button',
     'data-testid': 'btn-play',
   });
-  playBtn.append(createIcon('play'), createEl('span', '', { text: 'Play' }));
+  playBtn.append(createIcon('play'), createEl('span', '', { text: 'RIDE NOW' }));
   addListener(playBtn, 'click', () => invoke('onPlay', selectedLevelId));
 
   const garageBtn = createEl('button', 'kr-btn kr-btn--teal', {
@@ -956,7 +956,7 @@ export function createHUD(rootEl, callbacks = {}) {
   const garageTitleBox = createEl('div', 'kr-garage-titlebox');
   garageTitleBox.append(
     createEl('h2', 'kr-card-title', { text: 'GARAGE' }),
-    createEl('span', 'kr-garage-hi', { text: 'गैराज' })
+    createEl('span', 'kr-garage-hi', { text: 'अपनी सवारी चुनें' })
   );
   const garageHeaderRight = createEl('div', 'kr-hud-row');
   const garageCash = createEl('div', 'kr-pill kr-pill--cash', {

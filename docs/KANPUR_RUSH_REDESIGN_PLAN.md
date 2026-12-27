@@ -1,7 +1,21 @@
 # KANPUR RUSH — Full Game Redesign Plan
 
-**Status:** proposal, no game code changed
+**Status:** Home/menu and Garage milestones complete; remaining milestones not started
 **Visual north star:** [Home screen concept](design/kanpur-rush-home-concept.png)
+
+## Progress
+
+- [x] **1. Menu/home** — live Kanpur scene, large title, Ride Now/Garage actions, mission preview, compact mission rail, responsive layout.
+- [x] **2. Garage** — live 3D bike showroom, clearer bike/upgrade cards, orange-charcoal visual treatment, responsive shop panel.
+- [ ] 3. Gameplay HUD
+- [ ] 4. Pause and challan
+- [ ] 5. Delivery done and shift over
+- [ ] 6. World art pass
+- [ ] 7. Polish and verification
+
+**Milestone 1 evidence:** `pnpm build` passed. Previewed at 1440×900, 915×412, and 390×844; Ride Now reached the existing `PLAYING` state. The page reported one missing `/favicon.ico` request (404); no other browser errors were reported.
+
+**Milestone 2 evidence:** `pnpm build` passed. Previewed the Garage at 1440×900, 915×412, and 390×844; the mobile panel scrolls and its upgrade actions retain 44px touch targets. Back returned to `MENU`. No purchases were made during the UI check. The only browser error remains the missing `/favicon.ico` request (404).
 
 ## Generated visual references
 
@@ -94,8 +108,8 @@ No backend schema or API is needed for this redesign. The current local save is 
 
 Do one screen per milestone and review it before moving to the next.
 
-1. **Menu/home:** establish tokens and responsive layout; create the cinematic composition and Ride Now hierarchy using the rider sheet as character/outfit direction; wire only existing menu actions. Review at desktop and narrow/touch ratios.
-2. **Garage:** align the bike preview to the delivery bike sheet, then tune selection, purchase, and upgrade states to the new kit; verify displayed values against existing save/callback data.
+1. **[Complete] Menu/home:** established the cinematic live-street composition, large title, Ride Now hierarchy, compact mission preview/rail, and responsive layouts using existing callbacks. Checked desktop and narrow/touch ratios.
+2. **[Complete] Garage:** restyled the live 3D bike showroom, title area, selected-bike summary, bike cards, and upgrade cards around the delivery bike reference; retained existing purchase/selection callbacks and save-backed values. Checked desktop, landscape, and mobile layouts.
 3. **Gameplay HUD:** tune hierarchy and placement for objective, timer, score, boost, and pursuit; check road visibility and desktop/touch controls.
 4. **Pause and challan:** unify overlays and recovery actions; verify each current FSM transition.
 5. **Delivery done and shift over:** align reward/result cards and next-step actions; verify existing result data and save updates.
