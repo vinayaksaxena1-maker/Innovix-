@@ -1,0 +1,2 @@
+minimumReleaseAgeExclude:
+  - '@fontsource/noto-sans-devanagari@6.0.0'
