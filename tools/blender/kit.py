@@ -215,7 +215,8 @@ class Kit:
             images.append(img)
         return images
 
-    def build(self, livery_path=None, sharp=38):
+    def build(self, livery_path=None, sharp=38, look=('kr_livery', .32, .8)):
+        """look: name, roughness and clearcoat of the livery material."""
         def material(name, base_img, clearcoat=0.0):
             m = bpy.data.materials.new(name)
             m.use_nodes = True
@@ -243,8 +244,8 @@ class Kit:
         b.inputs['Emission Strength'].default_value = 1.0
         mats = {'palette': pal}
         if livery_path:
-            liv, _, lb, _ = material('kr_livery', bpy.data.images.load(livery_path), 0.8)
-            lb.inputs['Roughness'].default_value = 0.32
+            liv, _, lb, _ = material(look[0], bpy.data.images.load(livery_path), look[2])
+            lb.inputs['Roughness'].default_value = look[1]
             mats['livery'] = liv
 
         B = lambda v: (v[0], -v[2], v[1])  # game space -> Blender Z-up

@@ -71,12 +71,12 @@ Customer (ground staff, dulhan ke chacha, nurse) inhi charon logon se rang badal
 
 | | ID | Kya | Kism | L | Triangles |
 |---|---|---|---|---|---|
-| [ ] | `bld_shop_1f` | Ek manzil dukaan, sheet wali | N | sab | 3,000 |
-| [ ] | `bld_shop_2f` | Do manzil, balcony ke saath | N | sab | 3,000 |
-| [ ] | `bld_shop_3f` | Patli teen manzil | N | sab | 3,000 |
-| [ ] | `bld_house` | Band shutter aur ghar | N | sab | 3,000 |
-| [ ] | `kit_shop_fronts` | 12 dukaanon ke counter aur saamaan | N | sab | 600 har ek |
-| [ ] | `kit_gali` | Tang gali: eent ki deewar, mehrab, darwaze, kapde | N | sab | 3,000 |
+| [x] | `bld_shop_1f` | Ek manzil dukaan, sheet wali | N | sab | 3,000 |
+| [x] | `bld_shop_2f` | Do manzil, balcony ke saath | N | sab | 3,000 |
+| [x] | `bld_shop_3f` | Patli teen manzil | N | sab | 3,000 |
+| [x] | `bld_house` | Band shutter aur ghar | N | sab | 3,000 |
+| [x] | `kit_shop_fronts` | 12 dukaanon ke counter aur saamaan | N | sab | 850 har ek |
+| [x] | `kit_gali` | Tang gali: eent ki deewar, mehrab, darwaze, kapde | N | sab | 3,000 |
 
 12 dukaanein: chai, mithai, kapda, electronics, paan, hardware, bakery, dairy, kirana, dawai, stationery,
 cycle repair. Rang 7: cream, mustard, rose, mint, terracotta, brick, sky.
@@ -90,9 +90,9 @@ saamaan se banenge; sirf yeh chaar alag se chahiye:
 
 | | ID | Kya | Kism | L | Triangles |
 |---|---|---|---|---|---|
-| [ ] | `map_depot` | Bablu ke papa ki delivery dukaan (har ride ka start) | N | sab | 5,000 |
-| [ ] | `map_chauraha` | Chauraha: chhatri wala gola aur traffic signal | N | sab | 5,000 |
-| [ ] | `kit_road` | Sadak ke kinare: footpath, kerb, naali, toote kinare, manhole | N | sab | 1,500 har ek |
+| [x] | `map_depot` | Bablu ke papa ki delivery dukaan (har ride ka start) | N | sab | 5,000 |
+| [x] | `map_chauraha` | Chauraha: chhatri wala gola aur traffic signal | N | sab | 5,000 |
+| [x] | `kit_road` | Sadak ke kinare: footpath, kerb, naali, toote kinare, manhole | N | sab | 1,500 har ek |
 | [ ] | `map_bridge` | Ganga barrage pul ka tukda: railing, khambe, light | N | 7 | 5,000 |
 
 Sadak ke **mod (bends)** Blender ka nahi, code ka kaam hai (master plan, milestone 3).

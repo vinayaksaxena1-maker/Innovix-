@@ -8,4 +8,12 @@ STREET = {
     'brinjal': ('#4A2257', .25, 0, 0), 'green': ('#5E9A35', .6, 0, 0), 'leaf': ('#3F7A2B', .7, 0, 0), 'jute': ('#A98353', .95, 0, 0),
     'gold': ('#FFC23A', .3, .45, .15), 'gold_dark': ('#A8650C', .45, .3, 0), 'glow': ('#FFD58A', .4, 0, 1), 'amber': ('#FF9A1F', .3, 0, .6),
     'bark': ('#6E503A', .95, 0, 0), 'soil': ('#4A3524', 1, 0, 0), 'geru': ('#8A351F', .9, 0, 0), 'grey_paint': ('#6E7C80', .55, .2, 0),
+    'trim': ('#F0E4CC', .85, 0, 0), 'glass': ('#22313A', .15, 0, 0), 'shade': ('#4A3A30', .95, 0, 0), 'inside': ('#3E5A58', .95, 0, 0),
+    'shutter': ('#5F7480', .5, .4, 0), 'shutter_dark': ('#46565F', .55, .4, 0), 'stone': ('#B9AB95', .95, 0, 0), 'stone_dark': ('#857A6B', .95, 0, 0),
+    'blue': ('#2C5F9E', .6, 0, 0), 'sky': ('#7FB4D6', .7, 0, 0), 'pink': ('#D8477F', .7, 0, 0), 'purple': ('#70408C', .7, 0, 0),
+    'screen': ('#5FC3F2', .3, 0, .7), 'paper': ('#E9E2D2', .9, 0, 0), 'bulb': ('#FFE2A8', .4, 0, 1), 'marble': ('#EDE4D6', .45, 0, 0),
+    'brick_red': ('#A5523A', .95, 0, 0), 'signal_green': ('#35D06A', .3, 0, 1), 'signal_red': ('#FF3B2E', .3, 0, 1), 'water': ('#3D4A3C', .2, 0, 0),
 }
+# fixed at 64 cells: adding a colour later does not move the UVs of models already exported
+for _i in range(64 - len(STREET)):
+    STREET[f'_{_i}'] = ('#FF00FF', 1, 0, 0)
