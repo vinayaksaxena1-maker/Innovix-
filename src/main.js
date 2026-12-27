@@ -41,6 +41,7 @@ import { createBuildingBlock } from './world/buildings.js';
 import { createProp } from './world/props.js';
 import { createVehicle } from './world/vehicles.js';
 import { createEntity } from './world/people.js';
+import { createRouteLandmark } from './world/landmarks.js';
 
 import { createGameplaySystem } from './systems/gameplay.js';
 import { createAudioSystem } from './systems/audio.js';
@@ -2112,6 +2113,15 @@ async function bootstrap() {
         disposables.push(bldg);
       }
 
+      if (chunk.index === 2 && activeLevel.streetProfile?.landmark) {
+        const landmark = createRouteLandmark(activeLevel.streetProfile.landmark, -1);
+        if (landmark) {
+          landmark.group.position.set(-(ROAD_HALF_WIDTH + 1.85), 0, -8);
+          cGroup.add(landmark.group);
+          disposables.push(landmark);
+        }
+      }
+
       // Sidewalk ambient chai tapris & streetlamps on bazaar chunks
       if (!chunk.isBridge && !chunk.isSpawnChunk && !chunk.isDropChunk) {
         const lampCount = qualityTier === 'low' ? 1 : 2;
@@ -3727,6 +3737,41 @@ async function bootstrap() {
           pos: [2.65, 2.08, anchorZ + 11.5],
           look: [focusX, 1.48, anchorZ - 6.5],
           fov: 56,
+        };
+        break;
+      }
+
+      case 'material_showcase': {
+        gameplay.reset(activeLevel, save);
+        fsm.reset(STATES.PLAYING);
+        const z = -Math.min(100, activeLayout.lengthM * 0.25);
+        const auto = trafficRecords.find((r) => r.type === 'auto');
+        placeBike(-1.75, z + 0.7, Math.PI * 0.92, 0);
+        if (auto) {
+          auto.vehicle.group.position.set(1.55, 0, z - 0.55);
+          auto.vehicle.group.rotation.y = 0.18;
+          for (const record of trafficRecords) {
+            if (record !== auto) record.vehicle.group.visible = false;
+          }
+        }
+        shotCameraOverride = {
+          pos: [0.15, 2.4, z + 6.2],
+          look: [-0.1, 1.0, z - 0.2],
+          fov: 48,
+        };
+        break;
+      }
+
+      case 'reflection_showcase': {
+        gameplay.reset(activeLevel, save);
+        fsm.reset(STATES.PLAYING);
+        const bridge = activeLayout.chunks.find((chunk) => chunk.type === 'bridge_span');
+        const z = bridge?.zMid ?? -500;
+        placeBike(0, z + 8, 0, 0);
+        shotCameraOverride = {
+          pos: [22, -2, z + 18],
+          look: [0, -11.2, z - 6],
+          fov: 64,
         };
         break;
       }

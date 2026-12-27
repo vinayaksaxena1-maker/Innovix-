@@ -24,22 +24,30 @@ Current gap: many areas still share the same procedural bazaar language. Give ea
 
 ### Phase 1 — Capture and inspect the visual baseline
 
-Status: **in progress**
+Status: **complete**
 
 1. Build the current source before capture so screenshots match the current working tree.
 2. Capture `main_road`, `road_detail`, `market_showcase`, `shortcut_gali`, and one dusk/night shot at high quality; capture `main_road` at medium and low too.
 3. Inspect road material/texture repetition, bike and auto material response, contact shadows, reflections, bloom, fog, and scene readability.
 4. Record concrete visual issues below before making rendering changes.
 
-Progress: current source builds. Updated `mesa-vulkan-icd-swrast` to 26.3.3 and installed Python Playwright/Pillow without the optional Firefox package. A WebGL 2 canvas and a minimal Three.js scene both render in Chromium. The user-provided in-app screenshot confirms the live game renders; only headless game capture loses the context after shader setup. Captured live `main_road` and `road_detail` views in the in-app browser. Added the deterministic `road_detail` inspection shot to frame an actual generated pothole. The source audit confirms that the road already has PBR asphalt maps, localized puddle meshes, and a high-tier planar river reflector, so later phases should tune and review these systems instead of adding duplicates.
+Progress: production build passes. Added deterministic `road_detail` and Level 7 dusk shots to `scripts/capture_shots.py`. Captured and inspected `main_road` at high/medium/low plus `road_detail`, `market_showcase`, `shortcut_gali`, and Level 7 dusk under `artifacts/screenshots/round2/`. The source audit confirms that the road already has PBR asphalt maps, localized puddle meshes, and a high-tier planar river reflector, so later phases should tune and review these systems instead of adding duplicates.
+
+Baseline findings (2026-12-27):
+- Main-road lane markings and traffic remain readable across all three quality tiers; low tier drops much of the foliage and surface detail, as expected.
+- Asphalt cracks and texture detail are visible without an obvious repeating tile in the captured road views. The pothole stays clear of the center marking, though its dark inner edge still reads angular at close range.
+- Market storefronts and props establish a Kanpur bazaar, but the repeated two-storey shop rhythm still makes route areas look similar.
+- The shortcut capture reads mostly as the main street edge; the shortcut entrance is not clear in the frame.
+- Level 7 dusk lighting reads distinctly from daylight, and the HUD remains legible.
+- Capture summary reports three transient resource-load errors and high-tier draw-call counts of 1 despite complete rendered screenshots. Treat those performance counters as unreliable; no active game errors or page exceptions were recorded.
 
 Done when: a fresh, reproducible screenshot set exists and the next phase is selected from observed issues.
 
 ### Phase 2 — Material and surface detail pass
 
-Status: **in progress**
+Status: **complete**
 
-Progress: toned down metalness on tinted vehicle windows and lowered the clear bike windshield metalness/opacity. Also tuned bike tank/fender/panel paint toward dielectric paint with a softer clearcoat, and reduced metallic response on painted stripes. Production builds succeed. Live browser capture now works with the canvas-to-image overlay; the vehicle close-up review is still pending.
+Progress: added a deterministic `material_showcase` close-up with the bike and auto under the same light. Tuned the live motorcycle GLB paint override and procedural bike paint toward dielectric paint with softer clearcoat; made bike seat and windshield more matte. Reduced auto paint/pinstripes metalness. Corrected the shared vehicle PBR palette so painted bodywork uses a dielectric paint row and low-roughness glass uses a non-metal glass row. Existing asphalt, dust, curb, tire, chrome, and facade settings already use distinct roughness/metalness and surface maps; kept those values and avoided extra wear layers because the road already has clear cracks/dust detail. Captured before/after close-ups; the final view remains readable with no noisy surface treatment. Production build passes. The final capture logged one 404 resource request, with no page exception or active game error.
 
 1. Tune asphalt, dust, curb, tire rubber, painted metal, chrome, glass, seat, and facade materials as distinct surfaces.
 2. Add or adjust subtle dirt, wear, and roughness variation where it fits Kanpur streets.
@@ -49,9 +57,9 @@ Done when: materials read differently under the same light, without noisy textur
 
 ### Phase 3 — Wet roads and puddles
 
-Status: **in progress**
+Status: **complete**
 
-Progress: live `road_detail` review found the first Level 1 pothole sitting on the center dash and the water showing a regular crosshatched pattern. Pothole placement now stays clear of the center dash and edge lines. The rim silhouette is smoother and less pale; the puddle uses a smooth dielectric surface, a smaller understated wet rim, and no crosshatched normal map. The browser close-up shows the pothole on the lane side, away from the center marking. Production build succeeds; other lighting moods and quality tiers remain to review.
+Progress: source audit confirms all seven levels configure localized potholes (2, 3, 4, 3, 4, 6, and 5). The existing generator keeps them off center/edge markings and shortcuts; the road renderer batches each pit, wet rim, and puddle into instanced meshes. Captured and reviewed `road_detail` at high, medium, and low plus Level 7 dusk under `artifacts/screenshots/round2/`. Dry asphalt remains matte; the water patch and restrained rim stay distinct and readable at every tier/mood. No extra road material changes were needed. Production build passes. High-tier capture logged transient resource-load errors, with no page exceptions or active game errors.
 
 1. Audit the existing localized pothole/puddle meshes and confirm which levels expose them.
 2. Keep dry asphalt matte and tune wet patches for selective, restrained highlights.
@@ -61,6 +69,10 @@ Done when: dry/wet contrast reads clearly and gameplay remains legible.
 
 ### Phase 4 — Reflections by quality tier
 
+Status: **complete**
+
+Progress: kept planar reflection confined to Ganga bridge-span water; puddles and vehicles still use their local materials without scene reflectors. High tier now uses a 384×192 target with no MSAA, refreshed every 100 ms nearby and 400 ms beyond 120 m. Medium uses a 192×96 target with no MSAA, refreshed every 150 ms nearby and 600 ms beyond 120 m. Low disables planar reflection and retains its cheaper animated water. Added a reflection-camera side guard so underside reflection passes do not consume the normal camera's update interval. Captured and inspected `river_reflection_high`, `river_reflection_medium`, and `river_reflection_low` under Level 7. All tiers render without reflection recursion or page exceptions; high-tier renderer counters remain unreliable, so no FPS/frame-cost claim is recorded. Production build passes.
+
 1. Review the existing high-tier planar river reflection and identify where puddle/vehicle reflections are actually needed.
 2. Tune reflection resolution, update rate, and distance limits; avoid full-scene planar reflection for small puddles.
 3. Provide a cheaper or disabled path for low tier and a practical medium-tier path.
@@ -68,6 +80,10 @@ Done when: dry/wet contrast reads clearly and gameplay remains legible.
 Done when: reflections improve the scene without visible instability or an unacceptable frame cost.
 
 ### Phase 5 — Contact shading and ambient occlusion
+
+Status: **complete**
+
+Progress: audited existing shading before adding AO. Low tier already disables directional shadow maps; medium/high use 1024/2048 shadow maps. The bike has one soft radial contact quad that softens while airborne; every vehicle uses one shared-texture contact quad without casting or receiving extra shadows. Road shoulders and shop recess textures already carry localized contact/AO shading. Captured the same bike/auto showcase at high, medium, and low. All tiers keep wheels and vehicle undersides grounded, while shop recesses retain visible detail. Existing contact layers are small and static; no screen-space AO or extra shadow passes were needed.
 
 1. Audit existing real-time shadows and contact shadows first.
 2. Add ambient occlusion only where it improves grounding: tires, vehicle undersides, props, and building contacts.
@@ -77,6 +93,10 @@ Done when: objects feel grounded and corners retain detail instead of turning mu
 
 ### Phase 6 — Lighting, bloom, and atmospheric tuning
 
+Status: **complete**
+
+Progress: compared daylight and Level 7 dusk at high quality, then captured Level 7 dusk at low quality. Daylight road markings and shop signs stay crisp; dusk lamps glow softly while traffic, turns, and HUD remain readable. Low tier keeps the dusk mood and visibility without the high-tier bloom pipeline. Existing mood-specific exposure, fog, and bloom settings meet the readability target, so no runtime lighting changes were needed.
+
 1. Tune daylight and dusk/night separately.
 2. Keep bloom focused on lamps, headlights, and bright signs.
 3. Tune fog to support distance depth without hiding traffic, turns, or HUD information.
@@ -84,6 +104,10 @@ Done when: objects feel grounded and corners retain detail instead of turning mu
 Done when: lights glow softly, scene contrast stays readable, and day/night moods remain distinct.
 
 ### Phase 7 — Foliage and environment polish
+
+Status: **complete**
+
+Progress: audited the existing neem/peepal canopy system and compared the high/low `main_road` captures. Roadside trees already use curved branches, three foliage shade buckets, seeded per-cluster color variation, and reduced branch/card counts on low tier. The low-tier view keeps the road, hazards, and turns clear; the high-tier view adds canopy depth without blocking the route. Existing foliage and tier settings meet the sightline target, so no extra geometry or shader work was needed.
 
 1. Improve roadside tree/greenery shape and color variation with locally appropriate assets.
 2. Tune foliage lighting and shadows by quality tier.
@@ -93,7 +117,7 @@ Done when: the environment has more depth without looking overgrown or reducing 
 
 ### Phase 8 — Kanpur place identity
 
-Status: **in progress**
+Status: **complete**
 
 1. Map each mission to a distinct street character using its existing route names and pickup/drop labels.
 2. Give each area its own storefront/signboard mix and a small number of recognizable visual anchors; keep Hindi and English text readable from gameplay distance.
@@ -112,7 +136,7 @@ Initial route identity map:
 | 6 | Kanpur Central → Ghantaghar → General Ganj | Transport and wholesale-market cues, hardware/cloth/electronics boards, and a clock-tower silhouette. |
 | 7 | Bithoor / Ganga Barrage → Atal Ghat → Brahmavart Ghat | Bridge approach, open Ganga views, ghat steps, and small riverside activity. |
 
-Progress: added per-level facade palette and shop-sign pools in level data, and connected them to deterministic facade generation. This is the first visual identity slice; landmark silhouettes and route-specific street props are still to do. The Bithoor route should use riverfront and ghat references consistent with [Incredible India’s Brahmavart Ghat guide](https://www.incredibleindia.gov.in/en/uttar-pradesh/kanpur/brahmavart-ghat).
+Progress: per-level facade palettes and shop-sign pools feed deterministic facade generation. Added a procedural Ghantaghar clock-tower silhouette beside the Level 6 road. Captured all seven routes without the HUD in `artifacts/screenshots/round2/route_identity_l1.png` through `route_identity_l7.png`: the profiles show their own storefront/sign mixes, Level 3 sabzi carts, Level 5 heritage frontage, Level 6 tower, and Level 7 bridge/river section. Route hazards and the roadway remain visible. The Bithoor route's riverfront treatment follows [Incredible India’s Brahmavart Ghat guide](https://www.incredibleindia.gov.in/en/uttar-pradesh/kanpur/brahmavart-ghat).
 
 Done when: players can tell the route areas apart from their street shapes, storefronts, signage, and landmarks while hazards remain easy to read.
 

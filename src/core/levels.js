@@ -512,7 +512,7 @@ export const LEVELS = Object.freeze([
     routeSeed: 746773,
     pickupLabel: 'Kanpur Central',
     dropLabel: 'General Ganj',
-    streetProfile: { id: 'ghantaghar', facadeStyles: ['mustard', 'brick', 'terracotta', 'cream'], shopThemeIds: ['hardware', 'kapda', 'electronics', 'cycle_repair', 'stationery', 'kirana'] },
+    streetProfile: { id: 'ghantaghar', landmark: 'ghantaghar', facadeStyles: ['mustard', 'brick', 'terracotta', 'cream'], shopThemeIds: ['hardware', 'kapda', 'electronics', 'cycle_repair', 'stationery', 'kirana'] },
     mood: {
       id: 'sunset_saffron',
       label: 'Saffron-amber sunset',

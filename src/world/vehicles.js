@@ -905,13 +905,13 @@ function getPBRBandTexture() {
   if (_cachedPBRBandTex) return _cachedPBRBandTex;
   // 1x4 RGBA DataTexture: G = roughness, B = metalness (NearestFilter, flipY=false)
   // Row 0 (v=0.125): matte / rubber / fabric / wood (r=0.86, m=0.04)
-  // Row 1 (v=0.375): paint / body (r=0.44, m=0.18)
-  // Row 2 (v=0.625): gloss / glass (r=0.14, m=0.58)
+  // Row 1 (v=0.375): painted bodywork (r=0.52, m=0.04)
+  // Row 2 (v=0.625): gloss / glass (r=0.18, m=0.02)
   // Row 3 (v=0.875): metal / chrome / brass (r=0.24, m=0.82)
   const data = new Uint8Array([
     0, Math.round(0.86 * 255), Math.round(0.04 * 255), 255,
-    0, Math.round(0.44 * 255), Math.round(0.18 * 255), 255,
-    0, Math.round(0.14 * 255), Math.round(0.58 * 255), 255,
+    0, Math.round(0.52 * 255), Math.round(0.04 * 255), 255,
+    0, Math.round(0.18 * 255), Math.round(0.02 * 255), 255,
     0, Math.round(0.24 * 255), Math.round(0.82 * 255), 255,
   ]);
   const tex = new THREE.DataTexture(data, 1, 4, THREE.RGBAFormat);
@@ -1250,15 +1250,15 @@ function getSolidMaterialBucketKey(mat) {
 
   // Map each material into the 1x4 PBR roughness/metalness lookup band texture:
   //   row 0 (v=0.125): matte / rubber / fabric / wood (r=0.86, m=0.04)
-  //   row 1 (v=0.375): paint / body (r=0.44, m=0.18)
-  //   row 2 (v=0.625): gloss / glass (r=0.14, m=0.58)
+  //   row 1 (v=0.375): painted bodywork (r=0.52, m=0.04)
+  //   row 2 (v=0.625): gloss / glass (r=0.18, m=0.02)
   //   row 3 (v=0.875): metal / chrome / brass (r=0.24, m=0.82)
   const m = mat.metalness ?? 0;
   const r = mat.roughness ?? 0.5;
   if (m >= 0.65) {
     return { key: `pbr_${sideKey}`, bandV: 0.875, side: mat.side };
   }
-  if (r <= 0.22 && m >= 0.35) {
+  if (r <= 0.22) {
     return { key: `pbr_${sideKey}`, bandV: 0.625, side: mat.side };
   }
   if (r >= 0.8) {
@@ -1979,9 +1979,9 @@ function buildAuto(tracker, def, _assets, ctxOut) {
   const plateText = def.plate ?? 'UP 78 AT 6142';
 
   // Iconic Kanpur colors (rich emerald green lower tub + warm textured golden mustard vinyl canopy!)
-  const greenMat = stdMat(tracker, { color: 0x166534, roughness: 0.46, metalness: 0.14 });
-  const yellowPaintMat = stdMat(tracker, { color: 0xe6ad17, roughness: 0.48, metalness: 0.12 });
-  const pinstripeMat = stdMat(tracker, { color: 0xf5c542, roughness: 0.38, metalness: 0.18 });
+  const greenMat = stdMat(tracker, { color: 0x166534, roughness: 0.52, metalness: 0.04 });
+  const yellowPaintMat = stdMat(tracker, { color: 0xe6ad17, roughness: 0.54, metalness: 0.04 });
+  const pinstripeMat = stdMat(tracker, { color: 0xf5c542, roughness: 0.46, metalness: 0.03 });
   // Cached module-scope CanvasTexture — never tracked in per-vehicle tracker!
   const canopyMat = stdMat(tracker, { map: getAutoCanopyTexture(), roughness: 0.56, metalness: 0.03 });
   const valanceMat = stdMat(tracker, { color: 0xb58218, roughness: 0.58, metalness: 0.04 });

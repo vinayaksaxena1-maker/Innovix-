@@ -55,7 +55,20 @@ SHOTS: list[dict[str, Any]] = [
     {"file": "main_road.png", "shot": "main_road", "w": 1280, "h": 720, "tier": "high", "input": "pc", "has_touch": False},
     {"file": "main_road_med.png", "shot": "main_road", "w": 1280, "h": 720, "tier": "medium", "input": "pc", "has_touch": False},
     {"file": "main_road_low.png", "shot": "main_road", "w": 1280, "h": 720, "tier": "low", "input": "pc", "has_touch": False},
+    {"file": "road_detail.png", "shot": "road_detail", "w": 1280, "h": 720, "tier": "high", "input": "pc", "has_touch": False},
+    {"file": "road_detail_med.png", "shot": "road_detail", "w": 1280, "h": 720, "tier": "medium", "input": "pc", "has_touch": False},
+    {"file": "road_detail_low.png", "shot": "road_detail", "w": 1280, "h": 720, "tier": "low", "input": "pc", "has_touch": False},
+    {"file": "road_detail_dusk.png", "shot": "road_detail", "w": 1280, "h": 720, "tier": "high", "input": "pc", "has_touch": False, "level": 7},
     {"file": "shortcut_gali.png", "shot": "shortcut_gali", "w": 1280, "h": 720, "tier": "high", "input": "pc", "has_touch": False},
+    {"file": "dusk_main_road.png", "shot": "main_road", "w": 1280, "h": 720, "tier": "high", "input": "pc", "has_touch": False, "level": 7},
+    {"file": "dusk_main_road_low.png", "shot": "main_road", "w": 1280, "h": 720, "tier": "low", "input": "pc", "has_touch": False, "level": 7},
+    {"file": "route_identity_l1.png", "shot": "main_road", "w": 1280, "h": 720, "tier": "high", "input": "pc", "has_touch": False, "level": 1, "hide_hud": True},
+    {"file": "route_identity_l2.png", "shot": "main_road", "w": 1280, "h": 720, "tier": "high", "input": "pc", "has_touch": False, "level": 2, "hide_hud": True},
+    {"file": "route_identity_l3.png", "shot": "main_road", "w": 1280, "h": 720, "tier": "high", "input": "pc", "has_touch": False, "level": 3, "hide_hud": True},
+    {"file": "route_identity_l4.png", "shot": "main_road", "w": 1280, "h": 720, "tier": "high", "input": "pc", "has_touch": False, "level": 4, "hide_hud": True},
+    {"file": "route_identity_l5.png", "shot": "main_road", "w": 1280, "h": 720, "tier": "high", "input": "pc", "has_touch": False, "level": 5, "hide_hud": True},
+    {"file": "route_identity_l6.png", "shot": "main_road", "w": 1280, "h": 720, "tier": "high", "input": "pc", "has_touch": False, "level": 6, "hide_hud": True},
+    {"file": "route_identity_l7.png", "shot": "main_road", "w": 1280, "h": 720, "tier": "high", "input": "pc", "has_touch": False, "level": 7, "hide_hud": True},
     {"file": "police_chase.png", "shot": "police_chase", "w": 1280, "h": 720, "tier": "high", "input": "pc", "has_touch": False},
     {"file": "challan.png", "shot": "challan", "w": 1280, "h": 720, "tier": "high", "input": "pc", "has_touch": False},
     {"file": "delivery_done.png", "shot": "delivery_done", "w": 1280, "h": 720, "tier": "high", "input": "pc", "has_touch": False},
@@ -64,6 +77,12 @@ SHOTS: list[dict[str, Any]] = [
     {"file": "mobile_playing.png", "shot": "main_road", "w": 915, "h": 412, "tier": "medium", "input": "touch", "has_touch": True},
     {"file": "mobile_compact.png", "shot": "main_road", "w": 844, "h": 390, "tier": "low", "input": "touch", "has_touch": True},
     {"file": "market_showcase.png", "shot": "market_showcase", "w": 1280, "h": 720, "tier": "high", "input": "pc", "has_touch": False},
+    {"file": "material_showcase.png", "shot": "material_showcase", "w": 1280, "h": 720, "tier": "high", "input": "pc", "has_touch": False},
+    {"file": "contact_showcase_medium.png", "shot": "material_showcase", "w": 1280, "h": 720, "tier": "medium", "input": "pc", "has_touch": False},
+    {"file": "contact_showcase_low.png", "shot": "material_showcase", "w": 1280, "h": 720, "tier": "low", "input": "pc", "has_touch": False},
+    {"file": "river_reflection_high.png", "shot": "reflection_showcase", "w": 1280, "h": 720, "tier": "high", "input": "pc", "has_touch": False, "level": 7},
+    {"file": "river_reflection_medium.png", "shot": "reflection_showcase", "w": 1280, "h": 720, "tier": "medium", "input": "pc", "has_touch": False, "level": 7},
+    {"file": "river_reflection_low.png", "shot": "reflection_showcase", "w": 1280, "h": 720, "tier": "low", "input": "pc", "has_touch": False, "level": 7},
     {"file": "drop_gate.png", "shot": "drop_gate", "w": 1280, "h": 720, "tier": "high", "input": "pc", "has_touch": False},
 ]
 
@@ -139,7 +158,8 @@ def capture_one(browser: Any, base_url: str, spec: dict[str, Any], out_dir: Path
     )
     page.on("pageerror", lambda err: page_errors.append(str(err)))
 
-    url = f"{base_url}/?shot={spec['shot']}&tier={spec['tier']}&input={spec['input']}&capture=1"
+    level_query = f"&level={spec['level']}" if spec.get("level") else ""
+    url = f"{base_url}/?shot={spec['shot']}&tier={spec['tier']}&input={spec['input']}&capture=1{level_query}"
     page.goto(url, wait_until="domcontentloaded", timeout=60000)
     page.wait_for_function("() => window.__KANPUR_RUSH__ && window.__KANPUR_RUSH__.ready === true", timeout=60000)
 
@@ -164,6 +184,8 @@ def capture_one(browser: Any, base_url: str, spec: dict[str, Any], out_dir: Path
             return { width: canvas.width, height: canvas.height };
         }"""
     )
+    if spec.get("hide_hud"):
+        page.locator("#hud-root").evaluate("root => root.style.setProperty('display', 'none', 'important')")
 
     perf = page.evaluate("() => window.__KANPUR_RUSH__.getPerf()")
     state = page.evaluate(

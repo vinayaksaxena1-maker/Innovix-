@@ -2461,17 +2461,36 @@ function addBridgeStructure(group, res, rng, opts, assets = null) {
   steelMesh.castShadow = castShadows;
   bridgeGroup.add(steelMesh);
 
-  // Real planar mirror Reflector on high tier beneath semi-transparent rippling Ganga water
-  const usePlanarReflector = tier === 'high' && typeof document !== 'undefined';
+  // Keep river reflections tiered: low has none; medium/high use small, paced targets.
+  const reflectionConfig = tier === 'high'
+    ? { width: 384, height: 192, nearIntervalMs: 100, farIntervalMs: 400 }
+    : tier === 'medium'
+      ? { width: 192, height: 96, nearIntervalMs: 150, farIntervalMs: 600 }
+      : null;
+  const usePlanarReflector = Boolean(reflectionConfig && typeof document !== 'undefined');
   if (usePlanarReflector) {
     try {
       const reflGeo = res.trackGeo(new THREE.PlaneGeometry(180, length + 4));
       const reflector = new Reflector(reflGeo, {
         clipBias: 0.005,
-        textureWidth: 512,
-        textureHeight: 256,
+        textureWidth: reflectionConfig.width,
+        textureHeight: reflectionConfig.height,
+        multisample: 0,
         color: 0x6c8d98,
       });
+      const renderReflection = reflector.onBeforeRender;
+      let lastReflectionAt = -Infinity;
+      reflector.onBeforeRender = function (renderer, scene, camera) {
+        if (camera.position.y <= reflector.position.y) return;
+        const now = globalThis.performance?.now?.() ?? Date.now();
+        const distance = camera.position.distanceTo(reflector.position);
+        const interval = distance > 120
+          ? reflectionConfig.farIntervalMs
+          : reflectionConfig.nearIntervalMs;
+        if (now - lastReflectionAt < interval) return;
+        lastReflectionAt = now;
+        renderReflection.call(this, renderer, scene, camera);
+      };
       reflector.name = 'ganga_planar_reflector';
       reflector.rotation.x = -Math.PI / 2;
       reflector.position.set(0, BRIDGE_WATER_Y - 0.06, -length * 0.5);

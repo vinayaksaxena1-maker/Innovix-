@@ -995,40 +995,40 @@ export function createBike(spec = {}, assets = null) {
   const paintBodyMat = trackMat(
     new THREE.MeshPhysicalMaterial({
       color: profile.tankColor,
-      roughness: 0.27,
-      metalness: 0.16,
-      clearcoat: 0.78,
-      clearcoatRoughness: 0.15,
+      roughness: 0.31,
+      metalness: 0.04,
+      clearcoat: 0.62,
+      clearcoatRoughness: 0.22,
       envMapIntensity: 1.0,
     }),
   );
   const tankDecalMat = trackMat(
     new THREE.MeshPhysicalMaterial({
       map: tankTex,
-      roughness: 0.3,
-      metalness: 0.12,
-      clearcoat: 0.72,
-      clearcoatRoughness: 0.16,
+      roughness: 0.34,
+      metalness: 0.03,
+      clearcoat: 0.58,
+      clearcoatRoughness: 0.22,
       envMapIntensity: 0.95,
     }),
   );
   const fenderMat = trackMat(
     new THREE.MeshPhysicalMaterial({
       color: profile.fenderColor,
-      roughness: 0.29,
-      metalness: 0.12,
-      clearcoat: 0.72,
-      clearcoatRoughness: 0.16,
+      roughness: 0.33,
+      metalness: 0.03,
+      clearcoat: 0.58,
+      clearcoatRoughness: 0.22,
       envMapIntensity: 0.95,
     }),
   );
   const sidePanelMat = trackMat(
     new THREE.MeshPhysicalMaterial({
       color: profile.sidePanelColor,
-      roughness: 0.34,
-      metalness: 0.08,
-      clearcoat: 0.58,
-      clearcoatRoughness: 0.19,
+      roughness: 0.38,
+      metalness: 0.03,
+      clearcoat: 0.46,
+      clearcoatRoughness: 0.24,
       envMapIntensity: 0.85,
     }),
   );
@@ -1036,14 +1036,14 @@ export function createBike(spec = {}, assets = null) {
     new THREE.MeshStandardMaterial({
       color: profile.stripePrimary,
       roughness: 0.42,
-      metalness: 0.08,
+      metalness: 0.02,
     }),
   );
   const accentMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: profile.stripeAccent,
       roughness: 0.4,
-      metalness: 0.08,
+      metalness: 0.02,
     }),
   );
   const seatMat = trackMat(
@@ -1051,8 +1051,8 @@ export function createBike(spec = {}, assets = null) {
       color: profile.id === 'ganga_cruiser' ? 0x3f2719 : 0x1d1f23,
       bumpMap: detailMaps.leatherBump,
       bumpScale: 0.012,
-      roughness: 0.72,
-      metalness: 0.05,
+      roughness: 0.82,
+      metalness: 0.0,
       envMapIntensity: 0.78,
     }),
   );
@@ -1112,7 +1112,7 @@ export function createBike(spec = {}, assets = null) {
   const mirrorGlassMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0xdbeafe,
-      roughness: 0.06,
+      roughness: 0.1,
       metalness: 0.96,
     }),
   );
@@ -1120,8 +1120,8 @@ export function createBike(spec = {}, assets = null) {
     new THREE.MeshPhysicalMaterial({
       color: 0xddeeff,
       transparent: true,
-      opacity: 0.36,
-      roughness: 0.06,
+      opacity: 0.32,
+      roughness: 0.1,
       metalness: 0.05,
       clearcoat: 1.0,
       side: THREE.DoubleSide,
@@ -2601,11 +2601,11 @@ export function createBike(spec = {}, assets = null) {
             if (n.includes('paint_mint') || n.includes('body_pbr')) {
               nextMat = new THREE.MeshPhysicalMaterial({
                 color: profile.tankColor,
-                roughness: 0.16,
-                metalness: 0.48,
-                clearcoat: 1.0,
-                clearcoatRoughness: 0.07,
-                envMapIntensity: 1.6,
+                roughness: 0.34,
+                metalness: 0.04,
+                clearcoat: 0.62,
+                clearcoatRoughness: 0.22,
+                envMapIntensity: 1.0,
               });
             } else if (n.includes('metal_white')) {
               nextMat = chromeMat;
