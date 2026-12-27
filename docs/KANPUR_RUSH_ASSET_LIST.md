@@ -16,8 +16,8 @@ Hero bike [G] ban chuki hai aur is ginti mein nahi hai.
 | | ID | Kaun | Kism | L | Triangles | Zaroori baat |
 |---|---|---|---|---|---|---|
 | [x] | `npc_bablu` | Bablu, hero rider | N | sab | 12,000 | Laal helmet, orange jacket, charcoal cargo, cream joote. Bike par baithne ka pose, sir aur haath alag hilne chahiye |
-| [ ] | `npc_traffic_cop` | Traffic police | N | 2-7 | 4,000 | Safed shirt, khaki pant, topi; haath se rokne ka pose |
-| [ ] | `npc_tiwari` | Inspector Tiwari | V: cop | 1-7 | 4,000 | Khaki, moochh, chashma; bike par bhi baithe |
+| [ ] | `npc_traffic_cop` | Traffic police | N | 2-7 | 11,000 (door: 2,000) | Safed shirt, khaki pant, topi; haath se rokne ka pose |
+| [ ] | `npc_tiwari` | Inspector Tiwari | V: cop | 1-7 | 11,500 (door: 2,000) | Khaki, moochh, chashma; bike par bhi baithe |
 | [x] | `npc_gupta` | Gupta ji, chaiwale | N | 1, 4 | 10,500 (door: 2,000) | Kurta, gamcha, pet nikla hua |
 | [ ] | `npc_shohda` | Shohda rider | N | 2-7 | 4,000 | Bina helmet, chashma, rangeen shirt |
 | [ ] | `npc_jhatpat` | JhatPat ka rival rider | V: Bablu | 3, 6, 7 | 4,000 | Bablu jaisi jacket alag rang mein; laal helmet nahi |
@@ -41,8 +41,8 @@ Customer (ground staff, dulhan ke chacha, nurse) inhi charon logon se rang badal
 
 | | ID | Kya | Kism | L | Triangles | Zaroori baat |
 |---|---|---|---|---|---|---|
-| [ ] | `veh_police_jeep` | Police jeep | N | 1-7 | 8,000 | Sheet wali shape, apna grille, koi company badge nahi; siren alag node |
-| [ ] | `veh_police_bike` | Police bike | V: hero bike | 1-7 | 8,000 | Safed-neeli, siren |
+| [ ] | `veh_police_jeep` | Police jeep | N | 1-7 | 13,300 | Sheet wali shape, apna grille, koi company badge nahi; siren alag node |
+| [ ] | `veh_police_bike` | Police bike | V: hero bike | 1-7 | 13,600 | Safed-neeli, siren |
 | [x] | `veh_auto` | Auto | N | sab | 8,000 | Hara-peela |
 | [x] | `veh_erickshaw` | E-rickshaw | N | sab | 6,000 | 3 rang |
 | [ ] | `veh_truck` | Painted truck | N | 3-7 | 8,000 | "Horn Please" art |

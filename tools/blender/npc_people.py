@@ -1,6 +1,6 @@
 """Gupta ji and the four walkers, second version: cloth grown over a real body, folds baked, one skinned mesh each.
   blender --background --factory-startup --python npc_people.py -- <out> <base pack folder> <who> [--render]
-who: man_shirt man_kurta woman_saree woman_salwar gupta
+who: man_shirt man_kurta woman_saree woman_salwar gupta, and from npc_police.py traffic_cop tiwari
 Body, head, hands, feet and the men's hair come from Quaternius Universal Base Characters (CC0); clothes are built here."""
 import math
 import os
@@ -20,6 +20,8 @@ OUT, PACK, WHO = os.path.abspath(args[0]), args[1], args[2]
 os.makedirs(f'{OUT}/tex', exist_ok=True)
 D = bpy.data
 LR = ((1, 'l'), (-1, 'r'))
+POLICE = WHO in ('traffic_cop', 'tiwari')
+SOLO = POLICE or WHO == 'gupta'  # one colour, posed hands
 FEM = WHO.startswith('woman')
 G = 'Female' if FEM else 'Male'
 SIZE = .90 if FEM else .95
@@ -56,6 +58,15 @@ def reshape(p):
         ax *= 1 + .16 * math.exp(-((z - 1.08) / .17) ** 2)
         if CHIN - .06 < z < CHIN + .12:
             ax *= 1 + .07 * math.exp(-((z - CHIN - .03) / .045) ** 2)
+    if WHO == 'tiwari' and ax < .24:  # broad face, small paunch
+        b = math.exp(-((z - 1.12) / .14) ** 2) * smooth01(.24, .10, ax)
+        y -= .060 * b * smooth01(.08, -.10, p[1])
+        ax *= 1 + .07 * math.exp(-((z - 1.10) / .17) ** 2)
+        if CHIN - .06 < z < CHIN + .12:
+            ax *= 1 + .085 * math.exp(-((z - CHIN - .025) / .045) ** 2)
+    if WHO == 'traffic_cop' and z > CHIN - .03:  # long, narrow face with a slimmer jaw
+        ax *= .945 - .05 * math.exp(-((z - CHIN - .01) / .035) ** 2)
+        y = y - .004 * math.exp(-((z - CHIN - .10) / .02) ** 2) * (ax < .015)
     if WHO == 'man_kurta' and z > CHIN - .03:
         ax *= .955
     if WHO == 'woman_salwar' and z > CHIN - .03:
@@ -79,7 +90,7 @@ face_tweaks()
 hair_obj = None
 if True:
     old = set(D.objects)
-    kind = 'BuzzedFemale' if FEM else 'Buzzed' if WHO == 'gupta' else 'SimpleParted'
+    kind = 'BuzzedFemale' if FEM else 'Buzzed' if SOLO else 'SimpleParted'
     bpy.ops.import_scene.gltf(filepath=f'{PACK}/Hairstyles/Origin at 0/glTF (Godot)/Hair_{kind}.gltf')
     new = [o for o in D.objects if o not in old]
     hair_obj = next(o for o in new if o.type == 'MESH' and o.name.startswith('Hair'))
@@ -125,19 +136,22 @@ def aim(n, child, d):
 up()
 for s, side in LR:
     turn('clavicle_' + side, Quaternion((0, 1, 0), math.radians(s * 5)))
-    aim('upperarm_' + side, 'lowerarm_' + side, (s * (.20 if WHO == 'man_shirt' else .30), .05, -1))
+    halt = WHO == 'traffic_cop' and s < 0  # right palm held up: stop
+    aim('upperarm_' + side, 'lowerarm_' + side, (s * .62, -.62, .08) if halt else (s * (.20 if WHO == 'man_shirt' else .30), .05, -1))
     fore = {'gupta': (s * .02, -.95, -.10) if s < 0 else (s * .10, -.22, -1)}.get(WHO, (s * .08, -.20, -1))
+    fore = (s * .10, -.30, 1) if halt else fore
     aim('lowerarm_' + side, 'hand_' + side, fore)
-    aim('hand_' + side, 'middle_01_' + side, fore)
+    aim('hand_' + side, 'middle_01_' + side, (0, .12, 1) if halt else fore)
     # palm towards the body
     fwd = (head('middle_01_' + side) - head('hand_' + side)).normalized()
     lat = head('index_01_' + side) - head('pinky_01_' + side)
     lat = (lat - fwd * lat.dot(fwd)).normalized()
     want = Vector((0, -1, 0)) if abs(fwd.z) > .6 else Vector((0, 0, 1))
+    want = Vector((-s, 0, 0)) if halt else want
     want = (want - fwd * want.dot(fwd)).normalized()
     turn('hand_' + side, lat.rotation_difference(want))
     axis = (head('index_01_' + side) - head('pinky_01_' + side)).normalized() * -s
-    k = 1.0 if WHO != 'gupta' else 2.6
+    k = {'gupta': 2.6, 'tiwari': 2.4}.get(WHO, .15 if halt else 1.0)
     for f in ('index', 'middle', 'ring', 'pinky'):
         for j, a in (('01', 16), ('02', 22), ('03', 14)):
             turn(f'{f}_{j}_{side}', Quaternion(axis, math.radians(a * k)))
@@ -387,7 +401,7 @@ def tone(c, p, amount=.05, seed=0):
     return np.clip(np.broadcast_to(c, (len(p), 3)) * (1 + amount * n[:, None]), 0, 1)
 
 
-SKIN = {'man_shirt': '#A26A45', 'man_kurta': '#93603E', 'woman_saree': '#AE7650', 'woman_salwar': '#B57E57', 'gupta': '#9B6541'}[WHO]
+SKIN = {'man_shirt': '#A26A45', 'man_kurta': '#93603E', 'woman_saree': '#AE7650', 'woman_salwar': '#B57E57', 'gupta': '#9B6541', 'traffic_cop': '#8E5C3B', 'tiwari': '#976441'}[WHO]
 
 
 def skin_colour(p, a, c, v):
@@ -425,7 +439,8 @@ def add_skin(forearm=None, feet=False, neck=.085):
     for s, side in LR:
         w, e = BONE['hand_' + side][0], BONE['lowerarm_' + side][0]
         ax = (e - w).normalized()
-        o = region(lambda p, b: p.x * s > 0 and base(b) in ('hand', 'lowerarm', 'upperarm') and (p - w).dot(ax) < cut, fill=False)
+        sh = (BONE['upperarm_' + side][0] - e).normalized()  # on a bent arm the cut along the forearm is not enough
+        o = region(lambda p, b: p.x * s > 0 and base(b) in ('hand', 'lowerarm', 'upperarm') and (p - w).dot(ax) < cut and (not POLICE or base(b) != 'upperarm' or (p - e).dot(sh) < .13), fill=False)
         F.add('hand_' + side, o, 420 if not forearm else 640, skin_colour_body, tex=True, density=1.15, keep_uv=True)
     if feet:
         o = region(lambda p, b: p.z < .16 and base(b) in ('foot', 'calf', 'ball'), fill=False)
@@ -583,15 +598,16 @@ def NR(a, z):
     return min(sum(neck_at(a + math.radians(k * 9), z) for k in range(-3, 4)) / 7, .100)
 
 
-def collar(sol, colour, z=1.515, leaf=.050):
-    """Two folded collar leaves that sit on the neck and rest on the shirt."""
+def collar(sol, colour, z=1.515, leaf=.050, back=175, skin=None):
+    """Two folded collar leaves that sit on the neck and rest on the shirt (and on `skin`, where the shirt is cut wide)."""
     T = tree(sol)
+    S = tree(skin) if skin else None
     objs = []
     for s, _ in LR:
         V, nu, nv = [], 22, 9
         for i in range(nu):
             t = i / (nu - 1)
-            a = math.radians(-90 + s * (5 + 175 * t))
+            a = math.radians(-90 + s * (5 + back * t))
             topz = z + .030 * smooth01(0, .75, t)
             r = NR(a, topz + .012) + .006
             point = math.exp(-(t / .15) ** 2)
@@ -603,6 +619,9 @@ def collar(sol, colour, z=1.515, leaf=.050):
                 d = (p - hit[0]).dot(hit[1])
                 if d < .005 or q > .75:
                     p = hit[0] + hit[1] * max(min(d, .008), .005)
+                hit = S.find_nearest(p) if S else None
+                if hit and (p - hit[0]).dot(hit[1]) < .006:
+                    p = hit[0] + hit[1] * .006
                 V.append(p)
         o = new_object('collar', V, [(i * nv + j, i * nv + j + 1, (i + 1) * nv + j + 1, (i + 1) * nv + j) for i in range(nu - 1) for j in range(nv - 1)])
         m = o.modifiers.new('s', 'SMOOTH')
@@ -921,13 +940,15 @@ def pocket(sol, colour, c=(.082, 1.300), w=.092, h=.105):
     F.add('pocket', o, 60, colour)
 
 
-{'man_shirt': man_shirt, 'man_kurta': man_kurta, 'woman_saree': woman_saree, 'woman_salwar': woman_salwar, 'gupta': gupta}[WHO]()
+if POLICE:
+    exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'npc_police.py'), encoding='utf-8').read(), 'npc_police.py', 'exec'))
+globals()[WHO]()
 
 if not FEM:
-    F.add('hair', hair_obj, 1100 if WHO != 'gupta' else 500, hair_colour('#2A1E19' if WHO != 'gupta' else '#8A857E'), tex=True, density=1.2, keep_uv=True)
+    F.add('hair', hair_obj, 1100 if not SOLO else 500, hair_colour('#2A1E19' if WHO != 'gupta' else '#8A857E'), tex=True, density=1.2, keep_uv=True)
 
 # ---------------------------------------------------------------- bake, skin, export
-F.bake(apart=('hand', 'bangles', 'kettle', 'trousers'))
+F.bake(apart=('hand',) if POLICE else ('hand', 'bangles', 'kettle', 'trousers'))
 low = F.low
 HANGING = {'skirt', 'shirt', 'kurta', 'kurti', 'sash', 'vest'}
 names = [p['name'] for p in F.pieces]
@@ -939,14 +960,14 @@ low.vertex_groups.clear()
 vg = {b: low.vertex_groups.new(name=b) for b in sorted(KEEP)}
 for v in low.data.vertices:
     n = vert_piece.get(v.index, '')
-    if n in ('head', 'eyes', 'brows', 'hair', 'extra_head', 'bindi', 'earrings') and v.co.z > CHIN - .01:
+    if (n in ('head', 'eyes', 'brows', 'hair', 'extra_head', 'bindi', 'earrings') or n.startswith(('cap', 'glasses', 'moustache'))) and v.co.z > CHIN - .01:
         w = {'Head': 1}
     elif n.startswith(('shoe', 'sole')):
         w = {'foot_' + ('l' if v.co.x > 0 else 'r'): 1}
     elif n.startswith('kettle'):
         w = {'hand_r': 1}
     else:
-        arms = n.startswith('hand') or n in ('bangles', 'shirt', 'kurta', 'kurti', 'blouse') and (v.co.z > 1.30 or (on_arm(v.co) and (v.co.z > 1.12 or n == 'bangles' or WHO == 'man_kurta' and kd_trunk.find(v.co)[2] > .05)))
+        arms = n.startswith('hand') or n.startswith('armband') or n in ('bangles', 'shirt', 'kurta', 'kurti', 'blouse') and (v.co.z > 1.30 or (on_arm(v.co) and (v.co.z > 1.12 or n == 'bangles' or WHO == 'man_kurta' and kd_trunk.find(v.co)[2] > .05)))
         w = near_weights(v.co, 6 if arms else 10, arms)
         if n in HANGING and v.co.z < 1.02 and not arms:
             h, k = hang(v.co, w), smooth01(1.02, .92, v.co.z)
@@ -975,7 +996,7 @@ arm.data.transform(Matrix.Scale(SIZE, 4))
 low.data.transform(Matrix.Scale(SIZE, 4))
 arm.matrix_world = Matrix()
 low, far = export(F, arm, f'{OUT}/npc_{WHO}.glb', 2000)
-VAR = 1 if WHO == 'gupta' else 4
+VAR = 1 if SOLO else 4
 extra = [F.material(v) for v in range(1, VAR)]
 
 if '--render' in args:
@@ -991,7 +1012,7 @@ if '--render' in args:
         for s, side in LR:
             tw('thigh_' + side, -s * deg)
             tw('calf_' + side, deg * (.5 if s > 0 else 1.1))
-            if WHO != 'gupta':
+            if not SOLO:
                 tw('upperarm_' + side, s * deg * .8)
                 tw('lowerarm_' + side, -deg * .5)
     far.hide_render = True
@@ -1009,8 +1030,20 @@ if '--render' in args:
         a.location.x = -k * .95
         a.rotation_mode = 'XYZ'
         a.rotation_euler.z = math.radians((-22, 25, 172, 95)[k] if VAR > 1 else (-22, 172, 95)[k])
-        if k in (1, 2, 3) and WHO != 'gupta':
+        if k in (1, 2, 3) and not SOLO:
             step(a, 20 if WHO != 'woman_saree' else 11)
     w = (len(copies) - 1) * .95 / 2
     V = [(f'p_{WHO}', (-w, -6.4, 1.25), (-w, 0, .87), 60), (f'pf_{WHO}', (.36, -1.35, 1.58 * SIZE / .95), (-.02, 0, 1.46 * SIZE / .95), 58)]
     studio(None, OUT, V, res=(1000, 620), samples=14, sun=2.2)
+if WHO == 'tiwari':
+    for o in list(D.objects):
+        if o not in (arm, low, far):
+            D.objects.remove(o)
+    arm.location.x, arm.rotation_euler.z, arm.rotation_mode = 0, 0, 'XYZ'
+    arm.rotation_euler = (0, 0, 0)
+    bpy.context.view_layer.update()
+    ride(arm, (low, far), f'{OUT}/npc_tiwari_ride.glb')
+    if '--render' in args:
+        bpy.ops.import_scene.gltf(filepath=f'{OUT}/veh_police_bike.glb')
+        far.hide_render = True
+        studio(None, OUT, [('p_ride_front', (2.1, -3.5, 1.6), (0, .02, .95), 46), ('p_ride_side', (5.6, .1, 1.1), (0, .10, .95), 60), ('p_ride_hand', (.9, -1.5, 1.75), (.12, -.12, 1.16), 46), ('p_ride_back', (-1.7, 3.3, 1.9), (0, .15, .95), 48)], res=(800, 620), samples=12, sun=2.2)

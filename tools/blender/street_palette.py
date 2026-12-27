@@ -17,7 +17,9 @@ STREET = {
     'maroon': ('#6B2220', .8, 0, 0), 'hoof': ('#3A322C', .7, 0, 0), 'horn': ('#8B8172', .5, 0, 0), 'glass_blue': ('#4F8FB5', .12, .1, 0),
     # recoloured per variant by the game, see variants.py
     'tint_1': ('#2F7C7A', .75, 0, 0), 'tint_2': ('#F3E6CB', .75, 0, 0), 'tint_3': ('#C5281E', .75, 0, 0),
+    'signal_blue': ('#2A6BFF', .3, 0, 1),  # took the last free cell
 }
 # fixed at 64 cells: adding a colour later does not move the UVs of models already exported
 for _i in range(64 - len(STREET)):
     STREET[f'_{_i}'] = ('#FF00FF', 1, 0, 0)
+assert len(STREET) == 64, 'palette is full: reuse a colour, or re-export every model'
