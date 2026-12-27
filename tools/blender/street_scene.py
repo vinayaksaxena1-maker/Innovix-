@@ -23,18 +23,25 @@ def load(name):
     return LIB[name]
 
 
-def put(name, x, along, turn=0, up=0, only=None, tint=None, skip='legs_sit', down=0):
+def put(name, x, along, turn=0, up=0, only=None, tint=None, skip='far', look=0):
     """Game street space: x across, along = metres ahead of the rider, turn in degrees."""
     root = bpy.data.objects.new('at', None)
     sc.collection.objects.link(root)
     root.location, root.rotation_euler = (x, along, up), (0, 0, math.radians(turn))
     for o in load(name):
-        if o.type == 'MESH' and not o.name.startswith('Icosphere') and (not only or o.name.split('.')[0] == only) and not o.name.startswith(skip):
+        if o.type == 'MESH' and not o.name.startswith('Icosphere') and (not only or o.name.split('.')[0] in ((only,) if isinstance(only, str) else only)) and not o.name.startswith(skip):
             c = bpy.data.objects.new('i', o.data)
             sc.collection.objects.link(c)
             bpy.context.view_layer.update()
             c.parent, c.matrix_local = root, o.matrix_world.copy()
             for i, m in enumerate(o.data.materials):
+                if look and m.name.startswith('kr_' + name):  # another colour of the same model
+                    w = m.copy()
+                    for q in w.node_tree.nodes:
+                        if q.type == 'TEX_IMAGE' and q.image.colorspace_settings.name != 'Non-Color':
+                            q.image = bpy.data.images.load(f'{SRC}/tex/{name}_{look}.jpg')
+                    c.material_slots[i].link = 'OBJECT'
+                    c.material_slots[i].material = w
                 if tint and 'plaster' in m.name:
                     key = 'wall' + tint
                     w = bpy.data.materials.get(key)
@@ -59,7 +66,7 @@ ROW = {-1: [('map_depot', 8, None), ('bld_shop_2f', 6, 'sweets'), ('bld_shop_1f'
 for s, row in ROW.items():
     a = 1.0
     for i, (b, w, shop) in enumerate(row):
-        put(b, s * 10.58, a + w / 2, -s * 90, .0, only='green_park' if b == 'lm_green_park' else None, tint=COL[(i * 2 + (s > 0)) % 6] if b != 'map_depot' else '#F1E2C2')
+        put(b, s * 10.58, a + w / 2, -s * 90, .0, only=('green_park', 'sign') if b == 'lm_green_park' else None, tint=COL[(i * 2 + (s > 0)) % 6] if b != 'map_depot' else '#F1E2C2')
         if shop:
             put('kit_shop_fronts', s * 10.58, a + w / 2, -s * 90, .32, only='shop_' + shop)
         a += w
@@ -75,21 +82,21 @@ put('prop_power_pole', 8.3, 30, 0, .2)
 put('prop_chai_cart', -6.0, 17, 80)
 put('prop_sabzi_thela', 6.2, 19, -95)
 put('map_chauraha', 0, 56, 0, only='chhatri')
-put('lm_green_park', -24, 36, -90, only='floodlight')
+put('lm_green_park', -24, 36, -90, only=('floodlight',))
 put('npc_gupta', -5.2, 14.9, 60)
 put('npc_man_kurta', -8.6, 9.5, 180, .22)
 put('npc_woman_saree', 8.9, 10.2, 200, .22)
 put('npc_man_shirt', 8.6, 16.5, 10, .22)
 put('npc_woman_salwar', -8.7, 19.5, -5, .22)
-put('npc_man_shirt', -8.3, 27, 175, .22)
-put('npc_woman_saree', 8.8, 24, 5, .22)
+put('npc_man_shirt', -8.3, 27, 175, .22, look=2)
+put('npc_woman_saree', 8.8, 24, 5, .22, look=1)
 put('animal_gaay', 4.6, 10.6, -70)
 put('animal_kutta', -4.6, 9.6, 115)
 put('veh_auto', -2.9, 21, 180)
 put('veh_erickshaw', 2.2, 27, 0)
 put('veh_auto', -1.6, 36, 0)
-put('kit_road', 7.5, 11, 0, only='broken_edge')
-put('kit_road', -2.5, 9, 0, only='manhole')
+put('kit_road', 7.5, 11, 0, only=('broken_edge',))
+put('kit_road', -2.5, 9, 0, only=('manhole',))
 for d in (9, 12, 15):
     put('prop_coin', -1.2, d, 0, .3)
 put('hero_bike', 1.0, 3.6, 180)

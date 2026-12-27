@@ -6,138 +6,6 @@
   62
  ],
  "variants": {
-  "npc_man_kurta": [
-   [
-    "#E9DFC8",
-    "#EFE9DC",
-    "#5B3A29"
-   ],
-   [
-    "#6FA3B8",
-    "#E8E2D4",
-    "#2F3B4A"
-   ],
-   [
-    "#C98A3A",
-    "#EADFC9",
-    "#6B2220"
-   ],
-   [
-    "#8FA878",
-    "#E6DFCF",
-    "#3C4A36"
-   ]
-  ],
-  "npc_man_shirt": [
-   [
-    "#7FB0CF",
-    "#3B3F4A",
-    "#5F8FAF"
-   ],
-   [
-    "#D9A441",
-    "#4A3B30",
-    "#B98527"
-   ],
-   [
-    "#B5544A",
-    "#2F343D",
-    "#93413A"
-   ],
-   [
-    "#A9C2A0",
-    "#5A4C3E",
-    "#86A27C"
-   ]
-  ],
-  "npc_woman_saree": [
-   [
-    "#C2185B",
-    "#F2B21B",
-    "#F2B21B"
-   ],
-   [
-    "#1F7F7A",
-    "#E86A1C",
-    "#C5281E"
-   ],
-   [
-    "#E0861F",
-    "#8E2036",
-    "#8E2036"
-   ],
-   [
-    "#5B4A9E",
-    "#E8C15A",
-    "#E8C15A"
-   ]
-  ],
-  "npc_woman_salwar": [
-   [
-    "#E4B62F",
-    "#F0E6D2",
-    "#D8477F"
-   ],
-   [
-    "#D8567F",
-    "#F0E6D2",
-    "#5FA9A0"
-   ],
-   [
-    "#4E8F86",
-    "#EDE3CF",
-    "#EE8A3C"
-   ],
-   [
-    "#7A5AA6",
-    "#EDE3CF",
-    "#E9C65B"
-   ]
-  ],
-  "animal_gaay": [
-   [
-    "#EDE6DA",
-    "#F5F0E6",
-    "#EDE6DA"
-   ],
-   [
-    "#9A5B34",
-    "#D9B48C",
-    "#9A5B34"
-   ],
-   [
-    "#F0EAE0",
-    "#F5F0E6",
-    "#2E2825"
-   ],
-   [
-    "#8D8A85",
-    "#D8D3CA",
-    "#6E6A66"
-   ]
-  ],
-  "animal_kutta": [
-   [
-    "#B9854F",
-    "#E6D2B0",
-    "#B9854F"
-   ],
-   [
-    "#E9DFCC",
-    "#F3ECDF",
-    "#9A6236"
-   ],
-   [
-    "#3A302B",
-    "#C79A66",
-    "#3A302B"
-   ],
-   [
-    "#7A4E30",
-    "#D9B991",
-    "#7A4E30"
-   ]
-  ],
   "veh_erickshaw": [
    [
     "#1E8580",
@@ -155,5 +23,13 @@
     "#2F4A7A"
    ]
   ]
+ },
+ "textures": {
+  "npc_man_kurta": 4,
+  "npc_man_shirt": 4,
+  "npc_woman_saree": 4,
+  "npc_woman_salwar": 4,
+  "animal_gaay": 4,
+  "animal_kutta": 4
  }
 }

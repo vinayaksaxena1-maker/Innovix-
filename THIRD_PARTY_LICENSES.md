@@ -71,5 +71,5 @@ helmet, shoes and riding pose are our own, built by `tools/blender/npc_bablu.py`
 
 ## Street people (`npc_gupta`, `npc_man_kurta`, `npc_man_shirt`, `npc_woman_saree`, `npc_woman_salwar` in `public/models/kanpur/`)
 
-- Heads, faces and hands are cut from **Quaternius Universal Base Characters** (CC0 1.0), the same pack as Bablu.
-- Hair, clothes, props and everything else are our own, built by `tools/blender/street_people.py`.
+- Body, head, hands, feet and base hair are adapted from **Quaternius Universal Base Characters** (CC0 1.0), the same pack as Bablu.
+- Clothes, added hair, jewellery, props and textures are our own, built by `tools/blender/npc_people.py`.

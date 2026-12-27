@@ -18,15 +18,15 @@ Hero bike [G] ban chuki hai aur is ginti mein nahi hai.
 | [x] | `npc_bablu` | Bablu, hero rider | N | sab | 12,000 | Laal helmet, orange jacket, charcoal cargo, cream joote. Bike par baithne ka pose, sir aur haath alag hilne chahiye |
 | [ ] | `npc_traffic_cop` | Traffic police | N | 2-7 | 4,000 | Safed shirt, khaki pant, topi; haath se rokne ka pose |
 | [ ] | `npc_tiwari` | Inspector Tiwari | V: cop | 1-7 | 4,000 | Khaki, moochh, chashma; bike par bhi baithe |
-| [ ] | `npc_gupta` | Gupta ji, chaiwale | N | 1, 4 | 4,000 | Kurta, gamcha, pet nikla hua |
+| [x] | `npc_gupta` | Gupta ji, chaiwale | N | 1, 4 | 10,500 (door: 2,000) | Kurta, gamcha, pet nikla hua |
 | [ ] | `npc_shohda` | Shohda rider | N | 2-7 | 4,000 | Bina helmet, chashma, rangeen shirt |
 | [ ] | `npc_jhatpat` | JhatPat ka rival rider | V: Bablu | 3, 6, 7 | 4,000 | Bablu jaisi jacket alag rang mein; laal helmet nahi |
 | [ ] | `npc_rocky` | Rocky, villain | V: shirt aadmi | 6, 7 | 4,000 | Blazer, sone ki chain; sirf story card |
 | [ ] | `npc_pinky` | Pinky, behen | N | sab | 4,000 | Salwar-kurti, phone; sirf call card, sadak par nahi |
-| [ ] | `npc_man_kurta` | Kurta-pajama aadmi | N | sab | 3,000 | 4 rang |
-| [ ] | `npc_man_shirt` | Shirt-pant aadmi | N | sab | 3,000 | 4 rang |
-| [ ] | `npc_woman_saree` | Saree wali aurat | N | sab | 3,000 | 4 rang |
-| [ ] | `npc_woman_salwar` | Salwar-dupatta ladki | N | sab | 3,000 | 4 rang |
+| [x] | `npc_man_kurta` | Kurta-pajama aadmi | N | sab | 9,000 (door: 2,000) | 4 rang |
+| [x] | `npc_man_shirt` | Shirt-pant aadmi | N | sab | 9,000 (door: 2,000) | 4 rang |
+| [x] | `npc_woman_saree` | Saree wali aurat | N | sab | 10,500 (door: 2,000) | 4 rang |
+| [x] | `npc_woman_salwar` | Salwar-dupatta ladki | N | sab | 12,000 (door: 2,000) | 4 rang |
 
 Customer (ground staff, dulhan ke chacha, nurse) inhi charon logon se rang badalkar banenge.
 
@@ -34,8 +34,8 @@ Customer (ground staff, dulhan ke chacha, nurse) inhi charon logon se rang badal
 
 | | ID | Kya | Kism | L | Triangles | Zaroori baat |
 |---|---|---|---|---|---|---|
-| [ ] | `animal_gaay` | Gaay | N | sab | 4,000 | 4 rang; baithi, khadi, chalti |
-| [ ] | `animal_kutta` | Desi kutta | N | sab | 2,500 | 4 rang; daudta hua |
+| [x] | `animal_gaay` | Gaay | N | sab | 7,500 (door: 2,000) | 4 rang; baithi, khadi, chalti |
+| [x] | `animal_kutta` | Desi kutta | N | sab | 5,000 (door: 1,200) | 4 rang; daudta hua |
 
 ## 3. Gaadiyan (10)
 
@@ -43,8 +43,8 @@ Customer (ground staff, dulhan ke chacha, nurse) inhi charon logon se rang badal
 |---|---|---|---|---|---|---|
 | [ ] | `veh_police_jeep` | Police jeep | N | 1-7 | 8,000 | Sheet wali shape, apna grille, koi company badge nahi; siren alag node |
 | [ ] | `veh_police_bike` | Police bike | V: hero bike | 1-7 | 8,000 | Safed-neeli, siren |
-| [ ] | `veh_auto` | Auto | N | sab | 8,000 | Hara-peela |
-| [ ] | `veh_erickshaw` | E-rickshaw | N | sab | 6,000 | 3 rang |
+| [x] | `veh_auto` | Auto | N | sab | 8,000 | Hara-peela |
+| [x] | `veh_erickshaw` | E-rickshaw | N | sab | 6,000 | 3 rang |
 | [ ] | `veh_truck` | Painted truck | N | 3-7 | 8,000 | "Horn Please" art |
 | [ ] | `veh_bus` | City bus | N | 4-7 | 8,000 | Bina asli company naam |
 | [ ] | `veh_shohda_bike` | Shohda ki bike | V: hero bike | 2-7 | 8,000 | Modified, LED patti |
@@ -101,7 +101,7 @@ Sadak ke **mod (bends)** Blender ka nahi, code ka kaam hai (master plan, milesto
 
 | | ID | Kya | L | Triangles |
 |---|---|---|---|---|
-| [ ] | `lm_green_park` | Green Park stadium gate aur floodlight | 1 | 6,000 |
+| [x] | `lm_green_park` | Green Park stadium gate aur floodlight | 1 | 18,000 |
 | [ ] | `lm_parade` | Parade chauraha | 2 | 6,000 |
 | [ ] | `lm_gumti_arch` | Gumti gurudwara gali ka gate | 3 | 6,000 |
 | [ ] | `lm_hospital` | LLR Hospital gate | 4 | 6,000 |
