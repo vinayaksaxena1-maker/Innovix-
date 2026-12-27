@@ -1435,10 +1435,18 @@ function addRoadSurface(group, chunk, assets, res, rng, opts) {
     applyUVRepeat(roadGeo, 1, uvScaleY);
   }
 
+  const roadDetail = tier !== 'low' ? assets?.createSurfaceDetailMaps?.('asphalt') ?? null : null;
   const roadMat = res.trackMat(new THREE.MeshStandardMaterial({
     ...(sharedRoadTex ? { map: sharedRoadTex } : {}),
+    ...(roadDetail
+      ? {
+          roughnessMap: roadDetail.roughnessMap,
+          bumpMap: roadDetail.bumpMap,
+          bumpScale: isBridge ? 0.024 : 0.030,
+        }
+      : {}),
     color: sharedRoadTex ? 0xffffff : (isBridge ? 0x837c72 : 0x746b60),
-    roughness: isBridge ? 0.86 : 0.92,
+    roughness: roadDetail ? 1.0 : (isBridge ? 0.86 : 0.92),
     metalness: isBridge ? 0.06 : 0.04,
   }));
 

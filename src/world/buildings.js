@@ -1511,6 +1511,7 @@ function createSharedResources(tracker, tier, assets, chunkMood = '') {
     : [matShopGlowFallback, matShopGlowFallback, matShopGlowFallback, matShopGlowFallback];
 
   // Facade materials (do NOT track cached textures from assets.js for disposal!)
+  const facadeDetail = !isLow ? assets?.createSurfaceDetailMaps?.('plaster') ?? null : null;
   const facadeMats = new Map();
   for (const style of FACADE_STYLES) {
     let tex = null;
@@ -1523,7 +1524,14 @@ function createSharedResources(tracker, tier, assets, chunkMood = '') {
         new THREE.MeshStandardMaterial({
           color: tex ? 0xffffff : style.wall,
           map: tex || null,
-          roughness: 0.88,
+          ...(facadeDetail
+            ? {
+                roughnessMap: facadeDetail.roughnessMap,
+                bumpMap: facadeDetail.bumpMap,
+                bumpScale: 0.022,
+              }
+            : {}),
+          roughness: facadeDetail ? 1.0 : 0.88,
           metalness: 0.03,
         }),
       ),

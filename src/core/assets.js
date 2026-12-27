@@ -899,6 +899,91 @@ export function createBuildingFacadeTexture(style = 'terracotta') {
   return tex;
 }
 
+/**
+ * Cached linear (NoColorSpace) procedural roughnessMap + bumpMap pairs.
+ * Used on medium/high tiers to eliminate flat plastic shading on asphalt and plastered walls.
+ */
+export function createSurfaceDetailMaps(kind = 'asphalt') {
+  const isPlaster = kind === 'plaster';
+  const rKey = `detail:rough:${isPlaster ? 'plaster' : 'asphalt'}`;
+  const bKey = `detail:bump:${isPlaster ? 'plaster' : 'asphalt'}`;
+  if (textureCache.has(rKey) && textureCache.has(bKey)) {
+    return {
+      roughnessMap: textureCache.get(rKey),
+      bumpMap: textureCache.get(bKey),
+    };
+  }
+
+  const size = 256;
+  const roughData = new Uint8Array(size * size * 4);
+  const bumpData = new Uint8Array(size * size * 4);
+  const rng = seededNoise(isPlaster ? 918273 : 482713);
+
+  for (let y = 0; y < size; y++) {
+    const v = y / size;
+    const dampWave = isPlaster ? Math.sin(v * Math.PI * 2) * 0.5 + 0.5 : 0;
+    for (let x = 0; x < size; x++) {
+      const u = x / size;
+      const n = rng();
+      let roughVal;
+      let bumpVal;
+
+      if (isPlaster) {
+        // Subtle weathered lime-plaster grain + gentle vertical rain streaks
+        const streak = Math.sin(u * Math.PI * 14 + dampWave * 1.4) * 0.04;
+        const patch = Math.sin(u * Math.PI * 4) * Math.cos(v * Math.PI * 4) * 0.03;
+        const r = Math.min(0.97, Math.max(0.76, 0.86 + (n - 0.5) * 0.14 + streak + patch));
+        const b = Math.min(1, Math.max(0, 0.5 + (n - 0.5) * 0.52 + patch * 2.2));
+        roughVal = Math.round(r * 255);
+        bumpVal = Math.round(b * 255);
+      } else {
+        // Tire-polished tracks along x ~ 0.25 & 0.75 (smoother roughness) + coarse aggregate grit
+        const leftTrack = Math.exp(-Math.pow((u - 0.27) / 0.12, 2));
+        const rightTrack = Math.exp(-Math.pow((u - 0.73) / 0.12, 2));
+        const polish = Math.max(leftTrack, rightTrack) * 0.18;
+        const r = Math.min(0.98, Math.max(0.66, 0.90 - polish + (n - 0.5) * 0.16));
+        const b = Math.min(1, Math.max(0, 0.5 + (n - 0.5) * 0.85 - polish * 0.4));
+        roughVal = Math.round(r * 255);
+        bumpVal = Math.round(b * 255);
+      }
+
+      const idx = (y * size + x) * 4;
+      roughData[idx] = roughVal;
+      roughData[idx + 1] = roughVal;
+      roughData[idx + 2] = roughVal;
+      roughData[idx + 3] = 255;
+
+      bumpData[idx] = bumpVal;
+      bumpData[idx + 1] = bumpVal;
+      bumpData[idx + 2] = bumpVal;
+      bumpData[idx + 3] = 255;
+    }
+  }
+
+  const repeatX = isPlaster ? 1 : 1;
+  const repeatY = isPlaster ? 1 : 4;
+
+  const makeLinearTex = (data) => {
+    const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+    tex.colorSpace = THREE.NoColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(repeatX, repeatY);
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.generateMipmaps = true;
+    tex.anisotropy = 4;
+    tex.needsUpdate = true;
+    return tex;
+  };
+
+  const roughnessMap = makeLinearTex(roughData);
+  const bumpMap = makeLinearTex(bumpData);
+  textureCache.set(rKey, roughnessMap);
+  textureCache.set(bKey, bumpMap);
+  return { roughnessMap, bumpMap };
+}
+
 export function createMaterialCache(tier = 'medium') {
   const normTier = tier === 'low' || tier === 'high' ? tier : 'medium';
   if (materialCaches.has(normTier)) {
@@ -907,24 +992,28 @@ export function createMaterialCache(tier = 'medium') {
 
   const isLow = normTier === 'low';
   const envIntensity = normTier === 'high' ? 1.15 : normTier === 'medium' ? 0.9 : 0.6;
+  const asphaltDetail = isLow ? null : createSurfaceDetailMaps('asphalt');
 
   const mats = {
     tier: normTier,
     asphalt: new THREE.MeshStandardMaterial({
       map: createRoadTexture('main'),
-      roughness: 0.92,
+      ...(asphaltDetail ? { roughnessMap: asphaltDetail.roughnessMap, bumpMap: asphaltDetail.bumpMap, bumpScale: 0.028 } : {}),
+      roughness: asphaltDetail ? 1.0 : 0.92,
       metalness: 0.04,
       envMapIntensity: envIntensity,
     }),
     galiRoad: new THREE.MeshStandardMaterial({
       map: createRoadTexture('gali'),
-      roughness: 0.95,
+      ...(asphaltDetail ? { roughnessMap: asphaltDetail.roughnessMap, bumpMap: asphaltDetail.bumpMap, bumpScale: 0.024 } : {}),
+      roughness: asphaltDetail ? 1.0 : 0.95,
       metalness: 0.02,
       envMapIntensity: envIntensity,
     }),
     bridgeRoad: new THREE.MeshStandardMaterial({
       map: createRoadTexture('bridge'),
-      roughness: 0.88,
+      ...(asphaltDetail ? { roughnessMap: asphaltDetail.roughnessMap, bumpMap: asphaltDetail.bumpMap, bumpScale: 0.026 } : {}),
+      roughness: asphaltDetail ? 1.0 : 0.88,
       metalness: 0.06,
       envMapIntensity: envIntensity,
     }),
