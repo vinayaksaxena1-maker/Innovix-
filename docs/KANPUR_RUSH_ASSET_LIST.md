@@ -56,16 +56,16 @@ Customer (ground staff, dulhan ke chacha, nurse) inhi charon logon se rang badal
 
 | | ID | Kya | Kism | L | Triangles |
 |---|---|---|---|---|---|
-| [ ] | `prop_chai_cart` | Chai thela, ketli aur glass ke saath | N | 1, 5, 7 | 3,000 |
-| [ ] | `prop_sabzi_thela` | Sabzi thela | N | sab | 3,000 |
-| [ ] | `prop_barricade` | Police barricade | N | sab | 800 |
-| [ ] | `prop_cone` | Cone | N | sab | 300 |
-| [ ] | `prop_lamp` | Street light | N | sab | 800 |
-| [ ] | `prop_bollard` | Khamba aur zanjeer | N | sab | 300 |
-| [ ] | `prop_crate` | Lakdi ki peti | N | sab | 300 |
-| [ ] | `prop_coin` | Rupee sikka | N | sab | 300 |
-| [ ] | `prop_tree` | Neem ka ped, chabutre ke saath, 2 aakaar | N | sab | 2,000 |
-| [ ] | `prop_power_pole` | Bijli ka khamba, transformer aur taar ke jod | N | sab | 1,000 |
+| [x] | `prop_chai_cart` | Chai thela, ketli aur glass ke saath | N | 1, 5, 7 | 3,000 |
+| [x] | `prop_sabzi_thela` | Sabzi thela | N | sab | 3,000 |
+| [x] | `prop_barricade` | Police barricade | N | sab | 800 |
+| [x] | `prop_cone` | Cone | N | sab | 300 |
+| [x] | `prop_lamp` | Street light | N | sab | 800 |
+| [x] | `prop_bollard` | Khamba aur zanjeer | N | sab | 300 |
+| [x] | `prop_crate` | Lakdi ki peti | N | sab | 300 |
+| [x] | `prop_coin` | Rupee sikka | N | sab | 300 |
+| [x] | `prop_tree` | Neem ka ped, chabutre ke saath, 2 aakaar | N | sab | 2,000 |
+| [x] | `prop_power_pole` | Bijli ka khamba, transformer aur taar ke jod | N | sab | 1,000 |
 
 ## 5. Dukaan aur makaan (6)
 

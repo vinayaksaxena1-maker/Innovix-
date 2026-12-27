@@ -22,6 +22,7 @@ class Kit:
         self.livery_uv = livery_uv
         self.nodes = {}
         self.parts = {}
+        self.M = None  # optional Matrix applied to every primitive
 
     def node(self, name, origin=(0, 0, 0), parent=None):
         self.nodes[name] = (Vector(origin), parent)
@@ -44,7 +45,7 @@ class Kit:
         V, F, U = self.parts.setdefault(key, ([], [], []))
         base = len(V)
         bm.verts.index_update()
-        V.extend(tuple(v.co) for v in bm.verts)
+        V.extend(tuple(self.M @ v.co if self.M else v.co) for v in bm.verts)
         for f in bm.faces:
             F.append([base + v.index for v in f.verts])
             for v in f.verts:
@@ -142,6 +143,10 @@ class Kit:
         faces += [tuple(range(n)), tuple(range((len(rings) - 1) * n, len(rings) * n))]
         self.emit(mat, [p for r in rings for p in r], faces)
 
+    def turn(self, mat, profile, c=(0, 0, 0), n=12):
+        """Capped (radius, y) profile spun around a vertical axis at c."""
+        self.rings(mat, [[(c[0] + r * math.cos(2 * math.pi * k / n), c[1] + y, c[2] + r * math.sin(2 * math.pi * k / n)) for k in range(n)] for r, y in profile])
+
     def plate(self, mat, poly, x0, x1, bevel=0.006, seg=1, inset=0.0):
         """Side-view polygon [(z, y)] extruded from x0 to x1. inset shrinks the x1 face for a domed look."""
         bm = bmesh.new()
@@ -210,7 +215,7 @@ class Kit:
             images.append(img)
         return images
 
-    def build(self, livery_path=None):
+    def build(self, livery_path=None, sharp=38):
         def material(name, base_img, clearcoat=0.0):
             m = bpy.data.materials.new(name)
             m.use_nodes = True
@@ -262,7 +267,7 @@ class Kit:
             for k in used:
                 me.materials.append(mats[k])
             me.shade_smooth()
-            me.set_sharp_from_angle(angle=math.radians(38))
+            me.set_sharp_from_angle(angle=math.radians(sharp))
             me.update()
             ob = bpy.data.objects.new(name, me)
             bpy.context.scene.collection.objects.link(ob)
@@ -274,7 +279,29 @@ class Kit:
         return objs
 
 
-def studio(objs, out, views, res=(960, 660), samples=20):
+def save_asset(objs, name, out, limit):
+    """Parent objs under one empty, export <name>.glb and stop if it is over its triangle limit."""
+    root = bpy.data.objects.new(name, None)
+    bpy.context.scene.collection.objects.link(root)
+    bpy.ops.object.select_all(action='DESELECT')
+    root.select_set(True)
+    for o in objs:
+        if not o.parent:
+            o.parent = root
+        o.select_set(True)
+    meshes = [o for o in objs if o.type == 'MESH']
+    tris = sum(len(p.vertices) - 2 for o in meshes for p in o.data.polygons)
+    mats = {m for o in meshes for m in o.data.materials}
+    print('ASSET', name, 'tris', tris, 'of', limit, 'materials', len(mats), 'OVER' if tris > limit else 'ok')
+    for m in mats:
+        m.name = m.name.split('.')[0]
+    bpy.ops.export_scene.gltf(filepath=f'{out}/{name}.glb', export_format='GLB', export_yup=True, use_selection=True, export_animations=False)
+    for m in mats:
+        m.name = 'done_' + m.name
+    return root
+
+
+def studio(objs, out, views, res=(960, 660), samples=20, sun=0):
     """Neutral studio renders on the CPU, for comparing with the design sheets."""
     sc = bpy.context.scene
     sc.render.engine = 'CYCLES'
@@ -303,6 +330,13 @@ def studio(objs, out, views, res=(960, 660), samples=20):
         o = bpy.data.objects.new('l', L)
         o.location = loc
         o.rotation_euler = (Vector((0, 0, .6)) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
+        sc.collection.objects.link(o)
+        extra.append(o)
+    if sun:
+        L = bpy.data.lights.new('sun', 'SUN')
+        L.energy, L.angle, L.color = sun, .03, (1, .9, .76)
+        o = bpy.data.objects.new('sun', L)
+        o.rotation_euler = (math.radians(48), 0, math.radians(38))
         sc.collection.objects.link(o)
         extra.append(o)
     cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam'))
