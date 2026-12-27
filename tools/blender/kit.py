@@ -299,6 +299,8 @@ def save_asset(objs, name, out, limit):
     bpy.ops.export_scene.gltf(filepath=f'{out}/{name}.glb', export_format='GLB', export_yup=True, use_selection=True, export_animations=False)
     for m in mats:
         m.name = 'done_' + m.name
+    for o in objs:  # frees 'head', 'body'... so the next asset in the same run gets clean node names
+        o.name = f'{name}:{o.name}'
     return root
 
 

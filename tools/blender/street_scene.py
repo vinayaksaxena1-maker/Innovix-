@@ -23,13 +23,13 @@ def load(name):
     return LIB[name]
 
 
-def put(name, x, along, turn=0, up=0, only=None, tint=None, scale=1):
+def put(name, x, along, turn=0, up=0, only=None, tint=None, skip='legs_sit', down=0):
     """Game street space: x across, along = metres ahead of the rider, turn in degrees."""
     root = bpy.data.objects.new('at', None)
     sc.collection.objects.link(root)
     root.location, root.rotation_euler = (x, along, up), (0, 0, math.radians(turn))
     for o in load(name):
-        if o.type == 'MESH' and not o.name.startswith('Icosphere') and (not only or o.name.split('.')[0] == only):
+        if o.type == 'MESH' and not o.name.startswith('Icosphere') and (not only or o.name.split('.')[0] == only) and not o.name.startswith(skip):
             c = bpy.data.objects.new('i', o.data)
             sc.collection.objects.link(c)
             bpy.context.view_layer.update()
@@ -54,30 +54,40 @@ def put(name, x, along, turn=0, up=0, only=None, tint=None, scale=1):
 
 
 COL = ['#EAD9B8', '#D9A14A', '#C98078', '#7FB3A0', '#C4704E', '#8FB9D3']
-ROW = {-1: [('map_depot', 8, None), ('bld_shop_2f', 6, 'sweets'), ('bld_shop_1f', 6, 'chai_stall'), ('bld_shop_3f', 4, 'pharmacy'), ('bld_shop_2f', 6, 'stationery'), ('bld_house', 6, None), ('bld_shop_1f', 6, 'dairy'), ('bld_shop_2f', 6, 'bakery'), ('bld_shop_3f', 4, 'paan')],
+ROW = {-1: [('map_depot', 8, None), ('bld_shop_2f', 6, 'sweets'), ('bld_shop_1f', 6, 'chai_stall'), ('lm_green_park', 17.4, None), ('bld_shop_2f', 6, 'bakery'), ('bld_shop_3f', 4, 'paan')],
        1: [('bld_shop_1f', 6, 'kirana'), ('bld_shop_3f', 4, 'electronics'), ('bld_shop_2f', 6, 'kapda'), ('bld_house', 6, None), ('bld_shop_1f', 6, 'cycle_repair'), ('bld_shop_2f', 6, 'hardware'), ('bld_shop_3f', 4, 'pharmacy'), ('bld_shop_2f', 6, 'chai_stall'), ('bld_shop_1f', 6, 'sweets')]}
 for s, row in ROW.items():
     a = 1.0
     for i, (b, w, shop) in enumerate(row):
-        put(b, s * 10.58, a + w / 2, -s * 90, .0, tint=COL[(i * 2 + (s > 0)) % 6] if b != 'map_depot' else '#F1E2C2')
+        put(b, s * 10.58, a + w / 2, -s * 90, .0, only='green_park' if b == 'lm_green_park' else None, tint=COL[(i * 2 + (s > 0)) % 6] if b != 'map_depot' else '#F1E2C2')
         if shop:
             put('kit_shop_fronts', s * 10.58, a + w / 2, -s * 90, .32, only='shop_' + shop)
         a += w
     for k in range(-2, 18):
         for part in ('kerb', 'footpath'):
             put('kit_road', s * 7.5, 1.5 + k * 3, 0 if s > 0 else 180, only=part)
-    for k, d in enumerate((13, 35)):
+    for k, d in enumerate((13, 45)):
         put('prop_tree_' + 'ab'[(k + (s > 0)) % 2], s * 9.2, d + (6 if s > 0 else 0), 40 * k, .2)
     for d in (4, 26):
         put('prop_lamp', s * 7.95, d + (9 if s > 0 else 0), -s * 90, .2)
 put('prop_power_pole', 8.3, 7, 0, .2)
 put('prop_power_pole', 8.3, 30, 0, .2)
 put('prop_chai_cart', -6.0, 17, 80)
-put('prop_sabzi_thela', 6.1, 14, -95)
-put('prop_barricade', 3.4, 22, 8)
-put('prop_cone', 1.6, 21.5)
-put('prop_cone', 5.2, 21.2)
-put('map_chauraha', 0, 44, 0, only='chhatri')
+put('prop_sabzi_thela', 6.2, 19, -95)
+put('map_chauraha', 0, 56, 0, only='chhatri')
+put('lm_green_park', -24, 36, -90, only='floodlight')
+put('npc_gupta', -5.2, 14.9, 60)
+put('npc_man_kurta', -8.6, 9.5, 180, .22)
+put('npc_woman_saree', 8.9, 10.2, 200, .22)
+put('npc_man_shirt', 8.6, 16.5, 10, .22)
+put('npc_woman_salwar', -8.7, 19.5, -5, .22)
+put('npc_man_shirt', -8.3, 27, 175, .22)
+put('npc_woman_saree', 8.8, 24, 5, .22)
+put('animal_gaay', 4.6, 10.6, -70)
+put('animal_kutta', -4.6, 9.6, 115)
+put('veh_auto', -2.9, 21, 180)
+put('veh_erickshaw', 2.2, 27, 0)
+put('veh_auto', -1.6, 36, 0)
 put('kit_road', 7.5, 11, 0, only='broken_edge')
 put('kit_road', -2.5, 9, 0, only='manhole')
 for d in (9, 12, 15):

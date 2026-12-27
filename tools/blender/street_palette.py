@@ -13,6 +13,10 @@ STREET = {
     'blue': ('#2C5F9E', .6, 0, 0), 'sky': ('#7FB4D6', .7, 0, 0), 'pink': ('#D8477F', .7, 0, 0), 'purple': ('#70408C', .7, 0, 0),
     'screen': ('#5FC3F2', .3, 0, .7), 'paper': ('#E9E2D2', .9, 0, 0), 'bulb': ('#FFE2A8', .4, 0, 1), 'marble': ('#EDE4D6', .45, 0, 0),
     'brick_red': ('#A5523A', .95, 0, 0), 'signal_green': ('#35D06A', .3, 0, 1), 'signal_red': ('#FF3B2E', .3, 0, 1), 'water': ('#3D4A3C', .2, 0, 0),
+    'skin': ('#9A6240', .65, 0, 0), 'hair': ('#15100E', .75, 0, 0), 'auto_green': ('#1F7A3E', .45, 0, 0), 'khaki': ('#A68A5B', .85, 0, 0),
+    'maroon': ('#6B2220', .8, 0, 0), 'hoof': ('#3A322C', .7, 0, 0), 'horn': ('#8B8172', .5, 0, 0), 'glass_blue': ('#4F8FB5', .12, .1, 0),
+    # recoloured per variant by the game, see variants.py
+    'tint_1': ('#2F7C7A', .75, 0, 0), 'tint_2': ('#F3E6CB', .75, 0, 0), 'tint_3': ('#C5281E', .75, 0, 0),
 }
 # fixed at 64 cells: adding a colour later does not move the UVs of models already exported
 for _i in range(64 - len(STREET)):
