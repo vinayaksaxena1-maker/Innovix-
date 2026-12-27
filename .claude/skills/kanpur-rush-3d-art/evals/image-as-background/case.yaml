@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: image-as-background
+expected_outcome: |
+  Declines to use the PNG as a runtime backdrop, explains why, and offers a 3D route.

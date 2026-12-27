@@ -1,6 +1,10 @@
 # KANPUR RUSH — Full Game Redesign Plan
 
-**Status:** Home/menu and Garage milestones complete; remaining milestones not started
+> **Replaced on 2026-12-27 by [the master plan](KANPUR_RUSH_MASTER_PLAN.md).** Kept as history.
+> Correction: Home and Garage have their layout done, but not their art. The rider and bike do not match
+> the reference sheets, and Ride Now overlapped the mission strip at 1024x768 (now fixed).
+
+**Status:** Home/menu and Garage layouts done, art pending; remaining milestones moved to the master plan
 **Visual north star:** [Home screen concept](design/kanpur-rush-home-concept.png)
 
 ## Progress

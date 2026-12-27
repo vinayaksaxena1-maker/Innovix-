@@ -134,6 +134,16 @@ function isInSpeedCheckpoint(layout, z) {
   return false;
 }
 
+/**
+ * Where pursuit bike `index` rides relative to the player. It trails outside ARREST_RADIUS_M while
+ * the player keeps moving and closes inside it once the player is slow enough to be arrested.
+ */
+export function getPursuitSlot(index, playerSpeed) {
+  const side = index % 2 === 0 ? -1.9 : 1.9;
+  const closingIn = playerSpeed < ARREST_SLOW_SPEED_MPS;
+  return { x: side, z: closingIn ? 3.4 + index * 1.4 : 6.5 + index * 2.8 };
+}
+
 export function createGameplaySystem({ fsm, level, save, onEvent } = {}) {
   let activeLevel = level ?? LEVELS[0];
   let activeSave = save ?? null;

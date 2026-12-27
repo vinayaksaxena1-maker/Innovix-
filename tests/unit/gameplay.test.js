@@ -3,11 +3,13 @@ import { createGameFSM, STATES } from '../../src/core/fsm.js';
 import { CHALLAN_FINE, CHUNK_LENGTH, getLevelById } from '../../src/core/levels.js';
 import { generateLevelLayout } from '../../src/core/map_gen.js';
 import {
+  ARREST_RADIUS_M,
   BASE_HORN_RADIUS,
   COIN_PICKUP_VALUE,
   COUNTDOWN_SEC,
   IMMUNITY_SEC,
   createGameplaySystem,
+  getPursuitSlot,
 } from '../../src/systems/gameplay.js';
 
 function createPlayingHarness(levelId = 1, saveOverrides = {}, withLayout = false) {
@@ -430,5 +432,19 @@ describe('createGameplaySystem — coins, horn upgrades, near-miss combo & crash
     expect(system.getHudSnapshot().timerSec).toBe(l2.parTimeSec);
     expect(system.getHudSnapshot().dropLabel).toBe(l2.dropLabel);
     expect(system.getState().hornRadius).toBe(BASE_HORN_RADIUS + 2 * 4.5);
+  });
+});
+
+describe('getPursuitSlot — police can actually reach the player', () => {
+  const distance = (index, speed) => {
+    const slot = getPursuitSlot(index, speed);
+    return Math.hypot(slot.x, slot.z);
+  };
+
+  it('closes inside the arrest radius when the player is slow, and trails outside it at speed', () => {
+    for (const index of [0, 1]) {
+      expect(distance(index, 2)).toBeLessThan(ARREST_RADIUS_M);
+      expect(distance(index, 20)).toBeGreaterThan(ARREST_RADIUS_M);
+    }
   });
 });

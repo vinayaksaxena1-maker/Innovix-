@@ -2665,7 +2665,7 @@ body {
   z-index: 2;
   left: clamp(20px, 2.8vw, 42px);
   top: 39%;
-  bottom: clamp(142px, 19vh, 190px);
+  bottom: clamp(176px, 19vh, 190px); /* clears the mission dock when its titles wrap to two lines */
   width: min(38vw, 510px);
   max-width: none;
   margin: 0;

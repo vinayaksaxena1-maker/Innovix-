@@ -43,7 +43,7 @@ import { createVehicle } from './world/vehicles.js';
 import { createEntity } from './world/people.js';
 import { createRouteLandmark } from './world/landmarks.js';
 
-import { createGameplaySystem } from './systems/gameplay.js';
+import { createGameplaySystem, getPursuitSlot } from './systems/gameplay.js';
 import { createAudioSystem } from './systems/audio.js';
 import { createHUD } from './ui/hud.js';
 
@@ -1617,7 +1617,7 @@ async function bootstrap() {
   let propRecords = []; // { id, type, handle, knockable, body }
   let coinRecords = []; // { id, handle, group, collected, baseY }
   let trafficRecords = []; // { id, type, vehicle, handle, baseX, speed, direction, lane }
-  let policeRecords = []; // { id, vehicle, handle, zOffset, xOffset, active }
+  let policeRecords = []; // { id, vehicle, handle, x, z, active }
   let animalRecords = []; // { id, type, entity, handle, baseY }
   let pedestrianRecords = []; // { entity, z }
   let staticDecorHandles = []; // { dispose }
@@ -2062,8 +2062,6 @@ async function bootstrap() {
       handle,
       x: xPos,
       z: zPos,
-      zOffset: 6.5 + index * 2.8,
-      xOffset: index % 2 === 0 ? -1.9 : 1.9,
       active: false,
     });
   }
@@ -3200,8 +3198,9 @@ async function bootstrap() {
         pRec.vehicle.setSirenActive?.(pRec.active || gpState.policeChase);
 
         if (pRec.active) {
-          const targetZ = t.z + pRec.zOffset;
-          const targetX = clamp(t.x + pRec.xOffset, -ROAD_HALF_WIDTH + 1.1, ROAD_HALF_WIDTH - 1.1);
+          const slot = getPursuitSlot(i, bikeState.speed);
+          const targetZ = t.z + slot.z;
+          const targetX = clamp(t.x + slot.x, -ROAD_HALF_WIDTH + 1.1, ROAD_HALF_WIDTH - 1.1);
           // Catch up faster when behind player
           const chaseSpeed = pRec.z > targetZ ? 14 : 6;
           pRec.z = lerp(pRec.z, targetZ, Math.min(1, dt * chaseSpeed * 0.45));
@@ -3293,6 +3292,12 @@ async function bootstrap() {
 
       // Read resolved position back from Rapier
       const resolved = playerBody.body.translation();
+      // A blocked bike must lose speed, or the speedometer and arrest check treat it as still racing.
+      // The 2 m/s floor matches the crash floor and leaves enough speed to steer off the obstacle.
+      const movedSpeed = Math.hypot(resolved.x - t.x, resolved.z - t.z) / dt;
+      if (movedSpeed < bikeState.speed * 0.5) {
+        bikeState.speed = Math.min(bikeState.speed, Math.max(2, movedSpeed));
+      }
       bikeState.x = resolved.x;
       bikeState.y = Math.max(0, resolved.y - PLAYER_HALF_H);
       bikeState.z = resolved.z;

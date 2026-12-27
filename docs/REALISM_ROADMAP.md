@@ -1,5 +1,9 @@
 # KANPUR RUSH Realism Roadmap
 
+> **Replaced on 2026-12-27 by [the master plan](KANPUR_RUSH_MASTER_PLAN.md).** Kept as history.
+> Correction: "complete" below means the rendering pass was made, not that the visual goal was met. The
+> saved performance figures are not usable, and Phase 9 was never started.
+
 ## Goal
 
 Move KANPUR RUSH toward the grounded, detailed look shown in the two reference videos while keeping its Kanpur street identity, readable arcade gameplay, and mobile performance.

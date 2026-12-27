@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: level-too-easy
+expected_outcome: |
+  Runs or plans the hold probe and reports measured numbers.
