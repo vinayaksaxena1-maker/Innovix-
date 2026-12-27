@@ -14,6 +14,8 @@ import functools
 import http.server
 import json
 import mimetypes
+import os
+import shutil
 import socketserver
 import threading
 import time
@@ -26,10 +28,12 @@ from playwright.sync_api import sync_playwright
 CHROMIUM_ARGS: list[str] = [
     "--no-sandbox",
     "--disable-dev-shm-usage",
-    "--use-gl=angle",
-    "--use-angle=swiftshader",
-    "--enable-unsafe-swiftshader",
+    "--disable-gpu-sandbox",
+    "--enable-webgl",
     "--ignore-gpu-blocklist",
+    "--use-gl=angle",
+    "--use-angle=swiftshader-webgl",
+    "--enable-unsafe-swiftshader",
 ]
 
 # Ensure critical MIME types are always registered for Vite/Rapier/GLB/fonts
@@ -62,6 +66,17 @@ SHOTS: list[dict[str, Any]] = [
     {"file": "market_showcase.png", "shot": "market_showcase", "w": 1280, "h": 720, "tier": "high", "input": "pc", "has_touch": False},
     {"file": "drop_gate.png", "shot": "drop_gate", "w": 1280, "h": 720, "tier": "high", "input": "pc", "has_touch": False},
 ]
+
+
+def launch_browser(playwright: Any) -> Any:
+    """Launch Playwright's Chromium, preferring the installed Termux browser when present."""
+    launch_options: dict[str, Any] = {"headless": True, "args": CHROMIUM_ARGS}
+    executable = os.environ.get("CHROMIUM_BIN") or shutil.which("chromium-browser") or shutil.which("chromium")
+    if executable:
+        launch_options["executable_path"] = executable
+        browser_env = os.environ.copy()
+        launch_options["env"] = browser_env
+    return playwright.chromium.launch(**launch_options)
 
 
 class _QuietHandler(http.server.SimpleHTTPRequestHandler):
@@ -133,6 +148,22 @@ def capture_one(browser: Any, base_url: str, spec: dict[str, Any], out_dir: Path
         """() => Promise.resolve(document.fonts ? document.fonts.ready : null)"""
     )
     page.wait_for_timeout(120)
+    canvas_capture = page.evaluate(
+        """async () => {
+            const canvas = document.getElementById('game-canvas');
+            if (!canvas || canvas.width < 1 || canvas.height < 1) return null;
+            const image = document.createElement('img');
+            image.id = 'kanpur-webgl-capture-image';
+            image.alt = 'Captured 3D game frame';
+            image.decoding = 'sync';
+            image.src = canvas.toDataURL('image/png');
+            await image.decode();
+            image.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:fill;z-index:0;pointer-events:none';
+            canvas.style.visibility = 'hidden';
+            canvas.insertAdjacentElement('afterend', image);
+            return { width: canvas.width, height: canvas.height };
+        }"""
+    )
 
     perf = page.evaluate("() => window.__KANPUR_RUSH__.getPerf()")
     state = page.evaluate(
@@ -169,6 +200,7 @@ def capture_one(browser: Any, base_url: str, spec: dict[str, Any], out_dir: Path
         "consoleErrors": console_errors,
         "consoleWarningsCount": len(console_warnings),
         "pageErrors": page_errors,
+        "webglCapture": canvas_capture,
     }
 
 
@@ -191,7 +223,7 @@ def main() -> int:
     t_all = time.monotonic()
     with StaticDistServer(args.dist) as server:
         with sync_playwright() as p:
-            browser = p.chromium.launch(headless=True, args=CHROMIUM_ARGS)
+            browser = launch_browser(p)
             try:
                 for spec in selected:
                     rec = capture_one(browser, server.url, spec, args.out)

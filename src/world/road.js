@@ -19,7 +19,7 @@
  *   y = 0.018  start/drop painted bay markings & checkered finish line
  *   y = 0.022  storm-drain grates, pothole outer crumbling rim, road dry leaves
  *   y = 0.026  pothole deep interior pit
- *   y = 0.030  pothole rainwater puddle glint (roughness 0.08)
+ *   y = 0.030  pothole rainwater puddle glint (roughness 0.12)
  *   y = 0.036  start/drop translucent beacon ring
  */
 
@@ -611,7 +611,7 @@ function buildPotholeTexture(res, seed) {
 
   const cx = 128;
   const cy = 128;
-  const pts = 18;
+  const pts = 40;
 
   const makePoly = (baseR, jitterR) => {
     const poly = [];
@@ -624,28 +624,32 @@ function buildPotholeTexture(res, seed) {
   };
 
   const tracePoly = (poly) => {
+    const last = poly[poly.length - 1];
+    const first = poly[0];
     ctx.beginPath();
-    ctx.moveTo(poly[0][0], poly[0][1]);
-    for (let i = 1; i < poly.length; i += 1) {
-      ctx.lineTo(poly[i][0], poly[i][1]);
+    ctx.moveTo((last[0] + first[0]) * 0.5, (last[1] + first[1]) * 0.5);
+    for (let i = 0; i < poly.length; i += 1) {
+      const cur = poly[i];
+      const next = poly[(i + 1) % poly.length];
+      ctx.quadraticCurveTo(cur[0], cur[1], (cur[0] + next[0]) * 0.5, (cur[1] + next[1]) * 0.5);
     }
     ctx.closePath();
   };
 
   // Outer crumbling dust/aggregate halo
-  const outer = makePoly(106, 22);
+  const outer = makePoly(106, 12);
   tracePoly(outer);
-  ctx.fillStyle = 'rgba(182, 152, 114, 0.72)';
+  ctx.fillStyle = 'rgba(146, 132, 112, 0.54)';
   ctx.fill();
 
   // Pale fractured asphalt bevel lip
-  const lip = makePoly(92, 18);
+  const lip = makePoly(92, 10);
   tracePoly(lip);
-  ctx.fillStyle = 'rgba(116, 108, 98, 0.88)';
+  ctx.fillStyle = 'rgba(91, 88, 82, 0.78)';
   ctx.fill();
 
   // Deep sunken inner edge
-  const pit = makePoly(74, 16);
+  const pit = makePoly(74, 8);
   tracePoly(pit);
   const grad = ctx.createRadialGradient(cx - 10, cy - 10, 6, cx, cy, 80);
   grad.addColorStop(0, 'rgba(14, 13, 12, 0.96)');
@@ -2819,8 +2823,8 @@ function addDepotOrDropGate(group, isDrop, assets, res, opts) {
 }
 
 /**
- * Adds jagged dark sunken-illusion potholes with dusty crumbling rim lips and
- * tiny reflective rainwater puddle glints (batched into 2 InstancedMeshes, castShadow = false).
+ * Adds organic sunken-illusion potholes with dusty crumbling rims and subdued
+ * rainwater reflections (batched into 3 InstancedMeshes, castShadow = false).
  */
 function addPotholes(group, potholes, chunk, res, rng, length, assets = null, tier = 'medium') {
   if (!Array.isArray(potholes) || potholes.length === 0) return;
@@ -2868,14 +2872,34 @@ function addPotholes(group, potholes, chunk, res, rng, length, assets = null, ti
   potInst.receiveShadow = true;
   potInst.castShadow = false;
 
-  const wetRimGeo = res.trackGeo(new THREE.CircleGeometry(0.46, 12));
-  wetRimGeo.rotateX(-Math.PI / 2);
+  const makeIrregularPuddleGeo = (baseR, seedOffset = 0) => {
+    const shape = new THREE.Shape();
+    const pts = 28;
+    for (let i = 0; i < pts; i += 1) {
+      const ang = (i / pts) * Math.PI * 2;
+      const wobble = 1.0
+        + 0.14 * Math.sin(ang * 2 + seedOffset)
+        + 0.08 * Math.cos(ang * 3 - seedOffset * 1.7)
+        + 0.04 * Math.sin(ang * 5 + seedOffset * 0.6);
+      const r = baseR * wobble;
+      const x = Math.cos(ang) * r;
+      const y = Math.sin(ang) * r;
+      if (i === 0) shape.moveTo(x, y);
+      else shape.lineTo(x, y);
+    }
+    shape.closePath();
+    const g = new THREE.ShapeGeometry(shape, 8);
+    g.rotateX(-Math.PI / 2);
+    return res.trackGeo(g);
+  };
+
+  const wetRimGeo = makeIrregularPuddleGeo(0.66, 0.9);
   const wetRimMat = res.trackMat(new THREE.MeshStandardMaterial({
-    color: 0x1b1d20,
-    roughness: 0.32,
-    metalness: 0.08,
+    color: 0x171a1b,
+    roughness: 0.52,
+    metalness: 0.02,
     transparent: true,
-    opacity: 0.42,
+    opacity: 0.12,
     depthWrite: false,
   }));
   const wetRimInst = new THREE.InstancedMesh(wetRimGeo, wetRimMat, valid.length);
@@ -2883,30 +2907,18 @@ function addPotholes(group, potholes, chunk, res, rng, length, assets = null, ti
   wetRimInst.receiveShadow = true;
   wetRimInst.castShadow = false;
 
-  const pudGeo = res.trackGeo(new THREE.CircleGeometry(0.36, 12));
-  pudGeo.rotateX(-Math.PI / 2);
-  const puddleWaterDetail = tier !== 'low' ? assets?.createSurfaceDetailMaps?.('water') ?? null : null;
+  const pudGeo = makeIrregularPuddleGeo(0.54, 0.9);
   const puddleMat = res.trackMat(new THREE.MeshPhysicalMaterial({
-    color: 0x20323f,
-    ...(puddleWaterDetail?.normalMap
-      ? {
-          normalMap: puddleWaterDetail.normalMap,
-          normalScale: new THREE.Vector2(0.22, 0.22),
-        }
-      : {}),
-    roughness: 0.05,
-    metalness: 0.55,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.04,
-    reflectivity: 1.0,
-    envMapIntensity: 1.65,
+    color: 0x192326,
+    roughness: 0.16,
+    metalness: 0.0,
+    clearcoat: 0.62,
+    clearcoatRoughness: 0.18,
+    reflectivity: 0.62,
+    envMapIntensity: 0.9,
     transparent: true,
-    opacity: 0.82,
+    opacity: 0.78,
   }));
-  if (tier !== 'low' && puddleWaterDetail?.normalMap) {
-    if (!group.userData.animatedWaterMats) group.userData.animatedWaterMats = [];
-    group.userData.animatedWaterMats.push(puddleMat);
-  }
   const pudInst = new THREE.InstancedMesh(pudGeo, puddleMat, valid.length);
   pudInst.name = 'pothole_puddles';
   pudInst.receiveShadow = true;
@@ -2921,14 +2933,14 @@ function addPotholes(group, potholes, chunk, res, rng, length, assets = null, ti
     potInst.setMatrixAt(i, dummy.matrix);
 
     dummy.position.set(p.x + p.puddleDx, 0.028, p.z + p.puddleDz);
-    dummy.rotation.set(0, 0, 0);
-    dummy.scale.set(p.radius * 1.18, 1, p.radius * 0.82);
+    dummy.rotation.set(0, p.rotY, 0);
+    dummy.scale.set(p.radius, 1, p.radius * 0.84);
     dummy.updateMatrix();
     wetRimInst.setMatrixAt(i, dummy.matrix);
 
     dummy.position.set(p.x + p.puddleDx, 0.03, p.z + p.puddleDz);
-    dummy.rotation.set(0, 0, 0);
-    dummy.scale.set(p.radius * 1.12, 1, p.radius * 0.76);
+    dummy.rotation.set(0, p.rotY, 0);
+    dummy.scale.set(p.radius * 1.1, 1, p.radius * 0.96);
     dummy.updateMatrix();
     pudInst.setMatrixAt(i, dummy.matrix);
   });

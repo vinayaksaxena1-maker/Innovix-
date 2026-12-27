@@ -54,3 +54,12 @@ All custom Kanpur Rush procedural 3D meshes, `CanvasTexture` generators (cracked
 | `asphalt_02` | `asphalt_02/` | `diff_1k.jpg`, `nor_gl_1k.jpg`, `rough_1k.jpg` | Real cracked asphalt road surface |
 | `plastered_wall_02` | `plastered_wall_02/` | `nor_gl_1k.jpg`, `rough_1k.jpg` | Real weathered plaster normal/roughness on building facades |
 | `red_brick_pavers` | `red_brick_pavers/` | `diff_1k.jpg`, `nor_gl_1k.jpg`, `rough_1k.jpg` | Real brick pavers on Kanpur footpaths & tang gali shortcut lanes |
+
+## 5. Vendored CC0 Sculpted Motorcycle Model (Grab3D)
+
+- **Creator:** Grab3D (`https://grab3d.com/models/vehicles/motorcycle/`)
+- **License:** CC0 1.0 Universal (Public Domain Dedication)
+
+| File Path (under `public/models/grab3d/`) | Source URL | Size | Notes |
+|---|---|---|---|
+| `motorcycle.glb` | `https://grab3d.com/dl/motorcycle/motorcycle.glb` | `1.9 MB` | Sculpted café-racer chassis, steering, spoked front/rear wheels (materials upgraded to chrome/clearcoat PBR in `src/world/bike.js`) |

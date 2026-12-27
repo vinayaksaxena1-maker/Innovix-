@@ -14,6 +14,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 
 import {
@@ -1450,9 +1451,47 @@ async function bootstrap() {
   const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.25, initialQuality.cameraFar);
   camera.position.set(0, 4.2, 8);
 
-  // High-tier HDR selective bloom pipeline (RenderPass -> UnrealBloomPass -> OutputPass)
+  // High-tier HDR selective bloom + speed-scaled radial motion blur (RenderPass -> Bloom -> MotionBlur -> OutputPass)
+  const SpeedMotionBlurShader = {
+    uniforms: {
+      tDiffuse: { value: null },
+      uStrength: { value: 0.0 },
+      uCenter: { value: new THREE.Vector2(0.5, 0.56) },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D tDiffuse;
+      uniform float uStrength;
+      uniform vec2 uCenter;
+      varying vec2 vUv;
+      void main() {
+        if (uStrength < 0.0008) {
+          gl_FragColor = texture2D(tDiffuse, vUv);
+          return;
+        }
+        vec2 dir = vUv - uCenter;
+        float dist = length(dir);
+        float mask = smoothstep(0.16, 0.78, dist);
+        vec2 stepUv = dir * (uStrength * mask);
+        vec4 col = texture2D(tDiffuse, vUv) * 0.28;
+        col += texture2D(tDiffuse, vUv - stepUv * 0.4) * 0.22;
+        col += texture2D(tDiffuse, vUv - stepUv * 0.8) * 0.18;
+        col += texture2D(tDiffuse, vUv - stepUv * 1.2) * 0.14;
+        col += texture2D(tDiffuse, vUv - stepUv * 1.6) * 0.10;
+        col += texture2D(tDiffuse, vUv - stepUv * 2.0) * 0.08;
+        gl_FragColor = col;
+      }
+    `,
+  };
   let composer = null;
   let bloomPass = null;
+  let motionBlurPass = null;
   function ensurePostProcessing() {
     if (composer || qualityTier !== 'high') return;
     try {
@@ -1466,15 +1505,18 @@ async function bootstrap() {
       composer.addPass(new RenderPass(scene, camera));
       bloomPass = new UnrealBloomPass(
         new THREE.Vector2(Math.max(1, Math.floor(w * 0.5)), Math.max(1, Math.floor(h * 0.5))),
-        0.22, // strength (tuned per mood in applyMood)
-        0.32, // radius
-        0.96, // high threshold so daylight sky/walls stay crisp
+        0.28, // strength (tuned per mood in applyMood)
+        0.36, // radius
+        0.94, // high threshold so daylight sky/walls stay crisp
       );
       composer.addPass(bloomPass);
+      motionBlurPass = new ShaderPass(SpeedMotionBlurShader);
+      composer.addPass(motionBlurPass);
       composer.addPass(new OutputPass());
     } catch {
       composer = null;
       bloomPass = null;
+      motionBlurPass = null;
     }
   }
   ensurePostProcessing();
@@ -3470,12 +3512,25 @@ async function bootstrap() {
         bikeState.z,
       );
     }
+    if (motionBlurPass) {
+      const isPlaying = fsm.getState() === STATES.PLAYING && !shotCameraOverride;
+      const spdNorm = clamp((bikeState.speed - 8) / 26, 0, 1);
+      const targetBlur = isPlaying
+        ? spdNorm * (bikeState.boosting ? 0.026 : 0.015)
+        : 0.0;
+      motionBlurPass.uniforms.uStrength.value = lerp(
+        motionBlurPass.uniforms.uStrength.value,
+        targetBlur,
+        0.16,
+      );
+    }
     if (qualityTier === 'high' && composer) {
       try {
         composer.render();
       } catch {
         composer = null;
         bloomPass = null;
+        motionBlurPass = null;
         renderer.render(scene, camera);
       }
     } else {
@@ -3709,6 +3764,22 @@ async function bootstrap() {
           placeBike(-9.1, -203, 0, 16);
           shotCameraOverride = { pos: [-9.1, 2.45, -197.8], look: [-9.1, 1.35, -225], fov: 62 };
         }
+        break;
+      }
+
+      case 'road_detail': {
+        gameplay.reset(activeLevel, save);
+        fsm.reset(STATES.PLAYING);
+        const pit = activeLayout.obstacles?.find((o) => o.type === 'pothole');
+        const x = pit?.x ?? 0;
+        const z = pit?.z ?? -132;
+        // Keep the rider behind the inspection camera so asphalt and puddle fill the frame.
+        placeBike(0, 4, 0, 0);
+        shotCameraOverride = {
+          pos: [x, 1.65, z + 3.8],
+          look: [x, 0.03, z - 0.25],
+          fov: 48,
+        };
         break;
       }
 

@@ -115,6 +115,11 @@ function buildLevel(cfg) {
     star3Req: Object.freeze({ ...cfg.star3Req }),
     mood: Object.freeze({ ...cfg.mood }),
     hurdles: Object.freeze({ ...cfg.hurdles }),
+    streetProfile: Object.freeze({
+      ...cfg.streetProfile,
+      facadeStyles: Object.freeze([...cfg.streetProfile.facadeStyles]),
+      shopThemeIds: Object.freeze([...cfg.streetProfile.shopThemeIds]),
+    }),
   });
 }
 
@@ -127,19 +132,20 @@ export const LEVELS = Object.freeze([
     routeSeed: 104729,
     pickupLabel: 'Gupta Chai',
     dropLabel: 'Green Park Gate',
+    streetProfile: { id: 'mall_road', facadeStyles: ['cream', 'mustard', 'rose', 'mint'], shopThemeIds: ['chai_stall', 'sweets', 'kapda', 'electronics', 'paan'] },
     mood: {
       id: 'morning_golden',
-      label: 'Crisp golden morning',
-      skyTop: '#4a93cc',
-      skyHorizon: '#ffdca8',
-      fogColor: '#f5d8b2',
-      fogDensity: 0.0040,
-      sunColor: '#ffe8b8',
-      sunIntensity: 2.05,
-      sunElevation: 26,
-      ambientColor: '#9abfe8',
-      ambientIntensity: 1.05,
-      hemiGround: '#c99c6e',
+      label: 'Blazing golden morning',
+      skyTop: '#3e7db8',
+      skyHorizon: '#ffd08f',
+      fogColor: '#f2c68c',
+      fogDensity: 0.0052,
+      sunColor: '#ffd28a',
+      sunIntensity: 2.65,
+      sunElevation: 14,
+      ambientColor: '#88b2e0',
+      ambientIntensity: 0.85,
+      hemiGround: '#b58452',
     },
     chunkSequence: [
       'start_depot',
@@ -196,6 +202,7 @@ export const LEVELS = Object.freeze([
     routeSeed: 224737,
     pickupLabel: 'Sharma Sweets',
     dropLabel: 'Parade Chauraha',
+    streetProfile: { id: 'naveen_market', facadeStyles: ['terracotta', 'rose', 'mustard', 'brick'], shopThemeIds: ['sweets', 'kapda', 'electronics', 'hardware', 'bakery', 'paan'] },
     mood: {
       id: 'bright_morning',
       label: 'Bright late morning',
@@ -269,6 +276,7 @@ export const LEVELS = Object.freeze([
     routeSeed: 350377,
     pickupLabel: 'Kesar Dairy',
     dropLabel: 'Ashok Nagar',
+    streetProfile: { id: 'gumti_5', facadeStyles: ['terracotta', 'mustard', 'cream', 'mint'], shopThemeIds: ['dairy', 'kirana', 'paan', 'chai_stall', 'sweets'] },
     mood: {
       id: 'warm_noon',
       label: 'Warm noon bazaar',
@@ -344,6 +352,7 @@ export const LEVELS = Object.freeze([
     routeSeed: 479909,
     pickupLabel: 'Moti Jheel',
     dropLabel: 'LLR Hospital Gate',
+    streetProfile: { id: 'swaroop_nagar', facadeStyles: ['sky', 'mint', 'cream', 'rose'], shopThemeIds: ['pharmacy', 'dairy', 'bakery', 'stationery', 'hardware'] },
     mood: {
       id: 'golden_afternoon',
       label: 'Golden afternoon',
@@ -422,6 +431,7 @@ export const LEVELS = Object.freeze([
     routeSeed: 611953,
     pickupLabel: 'Kanpur Club',
     dropLabel: 'Sirsaiya Ghat',
+    streetProfile: { id: 'civil_lines', facadeStyles: ['cream', 'brick', 'terracotta', 'mustard'], shopThemeIds: ['pharmacy', 'chai_stall', 'sweets', 'paan'] },
     mood: {
       id: 'amber_heritage',
       label: 'Amber heritage afternoon',
@@ -502,6 +512,7 @@ export const LEVELS = Object.freeze([
     routeSeed: 746773,
     pickupLabel: 'Kanpur Central',
     dropLabel: 'General Ganj',
+    streetProfile: { id: 'ghantaghar', facadeStyles: ['mustard', 'brick', 'terracotta', 'cream'], shopThemeIds: ['hardware', 'kapda', 'electronics', 'cycle_repair', 'stationery', 'kirana'] },
     mood: {
       id: 'sunset_saffron',
       label: 'Saffron-amber sunset',
@@ -584,6 +595,7 @@ export const LEVELS = Object.freeze([
     routeSeed: 999983,
     pickupLabel: 'Atal Ghat Tapri',
     dropLabel: 'Brahmavart Ghat',
+    streetProfile: { id: 'bithoor_riverfront', facadeStyles: ['cream', 'mint', 'sky', 'terracotta'], shopThemeIds: ['chai_stall', 'kirana', 'sweets', 'paan', 'dairy'] },
     mood: {
       id: 'golden_dusk_river',
       label: 'Golden-dusk river mist',

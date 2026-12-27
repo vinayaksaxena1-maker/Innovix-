@@ -304,6 +304,13 @@ function preservesBandClearance(candidate, existingBlockers, lengthM, minGap = R
  */
 function solveWfcFacades(chunks, shortcuts, levelConfig, rng) {
   const isCivilLines = levelConfig.slug === 'civil_lines_blockade';
+  const profile = levelConfig.streetProfile ?? {};
+  const profileStyles = (profile.facadeStyles ?? FACADE_STYLES)
+    .filter((style) => FACADE_STYLES.includes(style));
+  const profileThemes = (profile.shopThemeIds ?? [])
+    .map((id) => SHOP_THEMES.find((theme) => theme.id === id))
+    .filter(Boolean);
+  const streetThemes = profileThemes.length > 0 ? profileThemes : SHOP_THEMES;
   const slotWidth = CHUNK_LENGTH / SLOTS_PER_CHUNK; // 20m
   const shortcutByChunk = new Map();
   for (const sc of shortcuts) {
@@ -344,7 +351,7 @@ function solveWfcFacades(chunks, shortcuts, levelConfig, rng) {
             ? []
             : isCivilLines
               ? HERITAGE_STYLES.slice()
-              : FACADE_STYLES.slice(),
+              : profileStyles.slice(),
           floorDomain: isRiverfront
             ? [0]
             : chunk.type === 'start_depot' || chunk.type === 'drop_gate'
@@ -465,7 +472,7 @@ function solveWfcFacades(chunks, shortcuts, levelConfig, rng) {
 
       const themePool = isCivilLines && (i % 2 === 0 || node.chunkType === 'checkpoint_barricade')
         ? HERITAGE_THEMES
-        : SHOP_THEMES;
+        : streetThemes;
       const themeOpts = themePool.filter((t) => t.id !== prevTheme);
       const chosenTheme = rng.pick(themeOpts.length > 0 ? themeOpts : themePool);
       node.shopTheme = chosenTheme.id;
@@ -891,9 +898,11 @@ export function generateLevelLayout(levelConfig) {
   for (let i = 0; i < potholeCount; i += 1) {
     const chunk = rng.pick(usableChunks);
     let placed = null;
-    for (let attempt = 0; attempt < 12; attempt += 1) {
+    for (let attempt = 0; attempt < 20; attempt += 1) {
       const z = round2(chunk.zMid + rng.range(-22, 22));
-      const x = round2(rng.range(-(ROAD_HALF_WIDTH - 1.6), ROAD_HALF_WIDTH - 1.6));
+      // Keep the pit clear of the center dash and the painted outer edge lines.
+      const side = rng.chance(0.5) ? -1 : 1;
+      const x = round2(side * rng.range(1.7, ROAD_HALF_WIDTH - 2.2));
       if (insideApron(z, 1.2, lengthM)) continue;
       if (overlapsShortcut(x, z, 0.9, 0.8, shortcuts, 0.3)) continue;
       if (overlapsPlaced(x, z, 0.9, 0.8, placedAll, 0.4, 2.0)) continue;

@@ -17,6 +17,73 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 const FONT_FAMILY = 'Noto Sans Devanagari';
 const UP_AXIS = new THREE.Vector3(0, 1, 0);
 
+// Shared cached procedural PBR micro-detail maps for bike metal, leatherette, rubber & rider fabric
+let _sharedBikeDetailMaps = null;
+
+function getSharedBikeDetailMaps() {
+  if (_sharedBikeDetailMaps) return _sharedBikeDetailMaps;
+  const makeTile = (size, drawFn, { repeatX = 2, repeatY = 2 } = {}) => {
+    const data = new Uint8Array(size * size * 4);
+    drawFn(data, size);
+    const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+    tex.colorSpace = THREE.NoColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(repeatX, repeatY);
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.generateMipmaps = true;
+    tex.anisotropy = 4;
+    tex.needsUpdate = true;
+    return tex;
+  };
+  let s = 4207801 >>> 0;
+  const rand = () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 0xffffffff;
+  };
+  // 1) Fabric cross-hatch weave (rider jacket & denim jeans)
+  const fabricBump = makeTile(128, (data, size) => {
+    for (let y = 0; y < size; y += 1) {
+      for (let x = 0; x < size; x += 1) {
+        const warp = Math.sin(x * 1.55) * 0.5 + 0.5;
+        const weft = Math.sin(y * 1.55 + (x % 4 < 2 ? 0.8 : 0)) * 0.5 + 0.5;
+        const fold = Math.sin(y * 0.14) * 0.18;
+        const v = Math.round(clamp(0.45 + (warp * 0.25 + weft * 0.25 - 0.25) + fold + (rand() - 0.5) * 0.12, 0, 1) * 255);
+        const idx = (y * size + x) * 4;
+        data[idx] = v; data[idx + 1] = v; data[idx + 2] = v; data[idx + 3] = 255;
+      }
+    }
+  }, { repeatX: 3, repeatY: 3 });
+
+  // 2) Brushed cast-metal micro-grain (engine block, forks, exhaust, chrome)
+  const metalRough = makeTile(128, (data, size) => {
+    for (let y = 0; y < size; y += 1) {
+      const streak = (rand() - 0.5) * 0.08;
+      for (let x = 0; x < size; x += 1) {
+        const v = Math.round(clamp(0.32 + streak + (rand() - 0.5) * 0.16, 0.12, 0.62) * 255);
+        const idx = (y * size + x) * 4;
+        data[idx] = v; data[idx + 1] = v; data[idx + 2] = v; data[idx + 3] = 255;
+      }
+    }
+  }, { repeatX: 2, repeatY: 2 });
+
+  // 3) Pebbled rexine/leatherette grain (bike seat)
+  const leatherBump = makeTile(128, (data, size) => {
+    for (let y = 0; y < size; y += 1) {
+      for (let x = 0; x < size; x += 1) {
+        const cell = Math.sin(x * 0.95) * Math.cos(y * 0.95) * 0.25;
+        const v = Math.round(clamp(0.5 + cell + (rand() - 0.5) * 0.35, 0, 1) * 255);
+        const idx = (y * size + x) * 4;
+        data[idx] = v; data[idx + 1] = v; data[idx + 2] = v; data[idx + 3] = 255;
+      }
+    }
+  }, { repeatX: 4, repeatY: 6 });
+
+  _sharedBikeDetailMaps = { fabricBump, metalRough, leatherBump };
+  return _sharedBikeDetailMaps;
+}
+
 // ---------------------------------------------------------------------------
 // Utility & CanvasTexture helpers (safe in headless Node without DOM)
 // ---------------------------------------------------------------------------
@@ -849,131 +916,152 @@ export function createBike(spec = {}, assets = null) {
     ]),
   );
 
-  // Materials (PBR calibrated for golden-hour ACESFilmicToneMapping)
+  // Materials (PBR calibrated for golden-hour ACESFilmicToneMapping + surface imperfection maps)
+  const detailMaps = getSharedBikeDetailMaps();
   const rubberMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0x202124,
+      color: 0x26282c,
       map: tireTex,
-      roughness: 0.90,
-      metalness: 0.04,
+      bumpMap: tireTex,
+      bumpScale: 0.018,
+      roughness: 0.92,
+      metalness: 0.03,
+      envMapIntensity: 0.55,
     }),
   );
   const gripRubberMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0x1a1b1d,
+      bumpMap: detailMaps.leatherBump,
+      bumpScale: 0.008,
       roughness: 0.92,
       metalness: 0.02,
+      envMapIntensity: 0.5,
     }),
   );
   const chromeMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0xe3e7ec,
-      roughness: 0.16,
-      metalness: 0.92,
-      envMapIntensity: 1.15,
+      color: 0xebeff4,
+      roughness: 0.14,
+      metalness: 0.95,
+      envMapIntensity: 1.65,
     }),
   );
   const steelMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0x7c8590,
-      roughness: 0.38,
-      metalness: 0.78,
+      color: 0x828b96,
+      roughnessMap: detailMaps.metalRough,
+      roughness: 0.92,
+      metalness: 0.84,
+      envMapIntensity: 1.25,
     }),
   );
   const engineMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: profile.id === 'pulsing_150' ? 0x3b414a : 0x9aa3ad,
-      roughness: 0.42,
-      metalness: 0.72,
+      color: profile.id === 'pulsing_150' ? 0x3b414a : 0x9fa8b2,
+      roughnessMap: detailMaps.metalRough,
+      bumpMap: detailMaps.metalRough,
+      bumpScale: 0.008,
+      roughness: 1.0,
+      metalness: 0.78,
+      envMapIntensity: 1.18,
     }),
   );
   const darkMetalMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: profile.frameColor,
-      roughness: 0.46,
-      metalness: 0.58,
+      roughness: 0.42,
+      metalness: 0.65,
+      envMapIntensity: 1.05,
     }),
   );
   const brakeDiscMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0xb4bcc5,
-      roughness: 0.28,
-      metalness: 0.85,
+      color: 0xc2cad3,
+      roughnessMap: detailMaps.metalRough,
+      roughness: 0.82,
+      metalness: 0.90,
+      envMapIntensity: 1.38,
     }),
   );
   const caliperMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: profile.id === 'pulsing_150' ? 0xc81e1e : 0xb48a2c,
-      roughness: 0.35,
-      metalness: 0.55,
+      roughness: 0.30,
+      metalness: 0.62,
+      envMapIntensity: 1.18,
     }),
   );
   const paintBodyMat = trackMat(
     new THREE.MeshPhysicalMaterial({
       color: profile.tankColor,
-      roughness: 0.20,
-      metalness: 0.44,
-      clearcoat: 0.94,
-      clearcoatRoughness: 0.10,
-      envMapIntensity: 1.22,
+      roughness: 0.27,
+      metalness: 0.16,
+      clearcoat: 0.78,
+      clearcoatRoughness: 0.15,
+      envMapIntensity: 1.0,
     }),
   );
   const tankDecalMat = trackMat(
     new THREE.MeshPhysicalMaterial({
       map: tankTex,
-      roughness: 0.22,
-      metalness: 0.40,
-      clearcoat: 0.92,
-      clearcoatRoughness: 0.12,
-      envMapIntensity: 1.22,
+      roughness: 0.3,
+      metalness: 0.12,
+      clearcoat: 0.72,
+      clearcoatRoughness: 0.16,
+      envMapIntensity: 0.95,
     }),
   );
   const fenderMat = trackMat(
     new THREE.MeshPhysicalMaterial({
       color: profile.fenderColor,
-      roughness: 0.24,
-      metalness: 0.40,
-      clearcoat: 0.88,
-      clearcoatRoughness: 0.14,
-      envMapIntensity: 1.16,
+      roughness: 0.29,
+      metalness: 0.12,
+      clearcoat: 0.72,
+      clearcoatRoughness: 0.16,
+      envMapIntensity: 0.95,
     }),
   );
   const sidePanelMat = trackMat(
     new THREE.MeshPhysicalMaterial({
       color: profile.sidePanelColor,
-      roughness: 0.28,
-      metalness: 0.34,
-      clearcoat: 0.76,
-      clearcoatRoughness: 0.18,
-      envMapIntensity: 1.12,
+      roughness: 0.34,
+      metalness: 0.08,
+      clearcoat: 0.58,
+      clearcoatRoughness: 0.19,
+      envMapIntensity: 0.85,
     }),
   );
   const stripeMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: profile.stripePrimary,
-      roughness: 0.32,
-      metalness: 0.35,
+      roughness: 0.42,
+      metalness: 0.08,
     }),
   );
   const accentMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: profile.stripeAccent,
-      roughness: 0.30,
-      metalness: 0.45,
+      roughness: 0.4,
+      metalness: 0.08,
     }),
   );
   const seatMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: profile.id === 'ganga_cruiser' ? 0x3a2417 : 0x1b1d20,
-      roughness: 0.78,
-      metalness: 0.04,
+      color: profile.id === 'ganga_cruiser' ? 0x3f2719 : 0x1d1f23,
+      bumpMap: detailMaps.leatherBump,
+      bumpScale: 0.012,
+      roughness: 0.72,
+      metalness: 0.05,
+      envMapIntensity: 0.78,
     }),
   );
   const rimMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: profile.rimColor,
-      roughness: profile.wheelStyle === 'alloy' ? 0.34 : 0.18,
-      metalness: 0.86,
+      roughness: profile.wheelStyle === 'alloy' ? 0.28 : 0.15,
+      metalness: 0.90,
+      envMapIntensity: 1.45,
     }),
   );
   const exhaustHeatMat = trackMat(
@@ -987,7 +1075,7 @@ export function createBike(spec = {}, assets = null) {
     new THREE.MeshStandardMaterial({
       color: 0xf59e0b,
       emissive: 0xd97706,
-      emissiveIntensity: 0.22,
+      emissiveIntensity: 0.45,
       roughness: 0.25,
       metalness: 0.1,
     }),
@@ -996,17 +1084,17 @@ export function createBike(spec = {}, assets = null) {
     new THREE.MeshStandardMaterial({
       color: 0xfff8e2,
       emissive: 0xffe4a0,
-      emissiveIntensity: 1.5,
+      emissiveIntensity: 2.6,
       roughness: 0.12,
       metalness: 0.1,
     }),
   );
   const tailLightMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0xdc2626,
-      emissive: 0xb91c1c,
-      emissiveIntensity: 0.55,
-      roughness: 0.22,
+      color: 0xff2a2a,
+      emissive: 0xef1a1a,
+      emissiveIntensity: 2.1,
+      roughness: 0.20,
       metalness: 0.08,
     }),
   );
@@ -1089,8 +1177,11 @@ export function createBike(spec = {}, assets = null) {
   const jacketMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: profile.jacketColor,
-      roughness: 0.82,
+      bumpMap: detailMaps.fabricBump,
+      bumpScale: 0.014,
+      roughness: 0.88,
       metalness: 0.02,
+      envMapIntensity: 0.55,
     }),
   );
   const jacketAccentMat = trackMat(
@@ -1103,8 +1194,11 @@ export function createBike(spec = {}, assets = null) {
   const jeansMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: profile.jeansColor,
-      roughness: 0.90,
+      bumpMap: detailMaps.fabricBump,
+      bumpScale: 0.016,
+      roughness: 0.94,
       metalness: 0.02,
+      envMapIntensity: 0.48,
     }),
   );
   const bootMat = trackMat(
@@ -1131,10 +1225,11 @@ export function createBike(spec = {}, assets = null) {
   const helmetMat = trackMat(
     new THREE.MeshPhysicalMaterial({
       color: profile.helmetColor,
-      roughness: 0.22,
-      metalness: 0.18,
-      clearcoat: 0.95,
-      clearcoatRoughness: 0.10,
+      roughness: 0.16,
+      metalness: 0.22,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.06,
+      envMapIntensity: 1.55,
     }),
   );
   const helmetStripeMat = trackMat(
@@ -2408,10 +2503,10 @@ export function createBike(spec = {}, assets = null) {
   });
 
   function applyBrakeVisuals() {
-    tailLightMat.emissiveIntensity = brakeLightOn ? 4.2 : 0.6;
-    tailLightMat.color.setHex(brakeLightOn ? 0xff3b30 : 0xdc2626);
-    brakeFlareMat.opacity = brakeLightOn ? 0.92 : 0.24;
-    brakeFlare.scale.set(brakeLightOn ? 0.68 : 0.32, brakeLightOn ? 0.44 : 0.20, 1);
+    tailLightMat.emissiveIntensity = brakeLightOn ? 5.2 : 2.1;
+    tailLightMat.color.setHex(brakeLightOn ? 0xff453a : 0xff2a2a);
+    brakeFlareMat.opacity = brakeLightOn ? 0.96 : 0.42;
+    brakeFlare.scale.set(brakeLightOn ? 0.72 : 0.42, brakeLightOn ? 0.48 : 0.26, 1);
   }
 
   function applyHeadlightVisuals() {
@@ -2461,6 +2556,101 @@ export function createBike(spec = {}, assets = null) {
     }
   }
 
+  // -------------------------------------------------------------------------
+  // Sculpted CC0 Motorcycle GLB Upgrade (Grab3D motorcycle.glb, safe fallback)
+  // Keeps riderRoot, deliveryBoxGroup, tailLens, brakeFlare & HSRP plate intact.
+  // -------------------------------------------------------------------------
+  let glbFrontWheel = null;
+  let glbRearWheel = null;
+  let glbSteering = null;
+  let glbLoaded = false;
+
+  if (assets && typeof assets.loadGLB === 'function') {
+    const keepOnGLB = new Set([
+      riderRoot,
+      deliveryBoxGroup,
+      tailHousing,
+      tailLens,
+      brakeFlare,
+      plateMesh,
+    ]);
+    Promise.resolve(assets.loadGLB('./models/grab3d/motorcycle.glb'))
+      .then((raw) => {
+        if (disposed || !raw || raw.name?.startsWith('fallback:')) return;
+        const model = raw;
+        const targetScale = profile.wheelbase / 1.42;
+        model.name = 'sculpted_motorcycle_glb';
+        model.scale.setScalar(targetScale);
+        model.rotation.y = Math.PI; // GLB faces +Z; game forward is -Z
+        model.position.set(0, 0, -0.02 * targetScale);
+
+        // Upgrade GLB materials to realistic automotive clearcoat + chrome + pebbled leatherette
+        model.traverse((obj) => {
+          if (obj.name === 'motorcycle_wheel_front') glbFrontWheel = obj;
+          else if (obj.name === 'motorcycle_wheel_rear') glbRearWheel = obj;
+          else if (obj.name === 'motorcycle_steering') glbSteering = obj;
+
+          if (!obj.isMesh) return;
+          obj.castShadow = true;
+          obj.receiveShadow = true;
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          const upgraded = mats.map((m) => {
+            if (!m) return m;
+            const n = String(m.name || '').toLowerCase();
+            let nextMat = m;
+            if (n.includes('paint_mint') || n.includes('body_pbr')) {
+              nextMat = new THREE.MeshPhysicalMaterial({
+                color: profile.tankColor,
+                roughness: 0.16,
+                metalness: 0.48,
+                clearcoat: 1.0,
+                clearcoatRoughness: 0.07,
+                envMapIntensity: 1.6,
+              });
+            } else if (n.includes('metal_white')) {
+              nextMat = chromeMat;
+            } else if (n.includes('engine_cream')) {
+              nextMat = engineMat;
+            } else if (n.includes('seat_walnut')) {
+              nextMat = seatMat;
+            } else if (n.includes('frame_charcoal')) {
+              nextMat = darkMetalMat;
+            } else if (n.includes('lamp_butter')) {
+              nextMat = headlightLensMat;
+            } else if (n.includes('mirror_glass')) {
+              nextMat = new THREE.MeshPhysicalMaterial({
+                color: 0xdce4ee,
+                roughness: 0.05,
+                metalness: 0.98,
+                clearcoat: 1.0,
+                envMapIntensity: 1.8,
+              });
+            } else if (n.includes('tire')) {
+              nextMat = rubberMat;
+            }
+            if (nextMat !== m && nextMat !== chromeMat && nextMat !== engineMat && nextMat !== seatMat && nextMat !== darkMetalMat && nextMat !== headlightLensMat && nextMat !== rubberMat) {
+              trackMat(nextMat);
+            }
+            return nextMat;
+          });
+          obj.material = Array.isArray(obj.material) ? upgraded : upgraded[0];
+        });
+
+        // Hide procedural bike body/wheels/forks while keeping rider, box, lights & plate
+        for (const child of chassisPivot.children) {
+          if (!keepOnGLB.has(child)) {
+            child.visible = false;
+          }
+        }
+        rearWheelMount.visible = false;
+        chassisPivot.add(model);
+        glbLoaded = true;
+      })
+      .catch(() => {
+        // Keep procedural bike safely on any load error
+      });
+  }
+
   function update(dtRaw, state = {}) {
     if (disposed) return;
     const dt = Number.isFinite(dtRaw) ? clamp(dtRaw, 0, 0.08) : 0.016;
@@ -2482,6 +2672,11 @@ export function createBike(spec = {}, assets = null) {
     wheelAngle -= (speed * dt) / profile.rearRadius;
     rearWheelSpin.rotation.x = wheelAngle;
     frontWheelSpin.rotation.x = (wheelAngle * profile.rearRadius) / profile.frontRadius;
+    if (glbLoaded) {
+      // GLB root is rotated PI around Y, so +wheelAngle rolls forward visually
+      if (glbRearWheel) glbRearWheel.rotation.x = -wheelAngle;
+      if (glbFrontWheel) glbFrontWheel.rotation.x = -(wheelAngle * profile.rearRadius) / profile.frontRadius;
+    }
 
     // 2. Smooth steering angle on front fork/bars/headlight
     const rawSteer = Number.isFinite(state.steer) ? state.steer : 0;
@@ -2491,6 +2686,9 @@ export function createBike(spec = {}, assets = null) {
     currentSteer += (targetSteerAngle - currentSteer) * steerAlpha;
     steeringYaw.rotation.y = currentSteer;
     frontWheelYaw.rotation.y = currentSteer;
+    if (glbLoaded && glbSteering) {
+      glbSteering.rotation.y = currentSteer;
+    }
 
     // 3. Lean smoothing if state.lean is passed directly
     if (Number.isFinite(state.lean)) {

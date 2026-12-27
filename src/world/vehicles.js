@@ -1629,7 +1629,7 @@ function buildTruck(tracker, def, assets, ctxOut) {
   const chassisDark = stdMat(tracker, { color: 0x1f2226, roughness: 0.82, metalness: 0.35 });
   const chromeMat = stdMat(tracker, { color: 0xd9dde2, roughness: 0.22, metalness: 0.86 });
   const brassMat = stdMat(tracker, { color: 0xd4a238, roughness: 0.28, metalness: 0.78 });
-  const glassMat = stdMat(tracker, { color: 0x1a2833, roughness: 0.12, metalness: 0.65 });
+  const glassMat = stdMat(tracker, { color: 0x1a2833, roughness: 0.16, metalness: 0.02 });
   const rubberMat = stdMat(tracker, { color: 0x17181a, roughness: 0.94, metalness: 0.02 });
   const ropeMat = stdMat(tracker, { color: 0xc2a878, roughness: 0.92, metalness: 0.02 });
 
@@ -1989,7 +1989,7 @@ function buildAuto(tracker, def, _assets, ctxOut) {
   const cabinShadowMat = stdMat(tracker, { color: 0x0d0c0b, roughness: 0.96, metalness: 0.02 });
   const blackMetal = stdMat(tracker, { color: 0x1e2022, roughness: 0.65, metalness: 0.42 });
   const chromeMat = stdMat(tracker, { color: 0xd4d8dc, roughness: 0.22, metalness: 0.84 });
-  const glassMat = stdMat(tracker, { color: 0x1b2730, roughness: 0.14, metalness: 0.55 });
+  const glassMat = stdMat(tracker, { color: 0x1b2730, roughness: 0.16, metalness: 0.02 });
   const seatMat = stdMat(tracker, { color: 0x5c1919, roughness: 0.88, metalness: 0.04 });
   const skinMat = stdMat(tracker, { color: 0x7c4e33, roughness: 0.82 });
   const paxSkinMat = stdMat(tracker, { color: 0x4f3424, roughness: 0.88 });
@@ -2301,7 +2301,7 @@ function buildERickshaw(tracker, def, _assets, ctxOut) {
   const whiteMat = stdMat(tracker, { color: 0xf1f5f9, roughness: 0.46, metalness: 0.1 });
   const railMat = stdMat(tracker, { color: 0xcbd5e1, roughness: 0.26, metalness: 0.78 });
   const darkMetal = stdMat(tracker, { color: 0x1e293b, roughness: 0.62, metalness: 0.4 });
-  const glassMat = stdMat(tracker, { color: 0x263845, roughness: 0.14, metalness: 0.5 });
+  const glassMat = stdMat(tracker, { color: 0x263845, roughness: 0.16, metalness: 0.02 });
   const benchMat = stdMat(tracker, { color: 0x1e3a8a, roughness: 0.8 });
 
   const erikAtlas = createDecalAtlas(
@@ -2475,7 +2475,7 @@ function buildBus(tracker, def, _assets, ctxOut) {
   const saffronStripe = stdMat(tracker, { color: 0xe69f28, roughness: 0.45, metalness: 0.15 });
   const darkMetal = stdMat(tracker, { color: 0x1e2024, roughness: 0.72, metalness: 0.36 });
   const silverMat = stdMat(tracker, { color: 0xc8cdd4, roughness: 0.28, metalness: 0.72 });
-  const glassMat = stdMat(tracker, { color: 0x16222c, roughness: 0.12, metalness: 0.62 });
+  const glassMat = stdMat(tracker, { color: 0x16222c, roughness: 0.16, metalness: 0.02 });
   const bundleMat = stdMat(tracker, { color: 0x785d3c, roughness: 0.92 });
   const bundleMat2 = stdMat(tracker, { color: 0x3b4d3e, roughness: 0.9 });
 
@@ -2775,7 +2775,7 @@ function buildPolice(tracker, def, assets, ctxOut) {
   const darkMetal = stdMat(tracker, { color: 0x18181b, roughness: 0.62, metalness: 0.45 });
   const rubberTrimMat = stdMat(tracker, { color: 0x16181c, roughness: 0.88, metalness: 0.04 });
   const chromeMat = stdMat(tracker, { color: 0xd9dde2, roughness: 0.2, metalness: 0.88 });
-  const glassMat = stdMat(tracker, { color: 0xcbd5e1, roughness: 0.14, metalness: 0.3, transparent: true, opacity: 0.56 });
+  const glassMat = stdMat(tracker, { color: 0xcbd5e1, roughness: 0.1, metalness: 0.0, transparent: true, opacity: 0.48 });
   const seatMat = stdMat(tracker, { color: 0x1f2937, roughness: 0.88 });
   const khakiMat = stdMat(tracker, { color: 0x947c50, roughness: 0.86, metalness: 0.03 });
   const khakiSeamMat = stdMat(tracker, { color: 0x625030, roughness: 0.9, metalness: 0.02 });
