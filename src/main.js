@@ -10,6 +10,7 @@
 
 import './styles.css';
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
 import {
   BIKE_SPECS,
@@ -59,6 +60,7 @@ const QUALITY_TIERS = Object.freeze({
     shadows: false,
     shadowMapSize: 0,
     exposure: 1.04,
+    envIntensity: 0.28,
     fogScale: 1.35,
     cameraFar: 320,
     cullAhead: 115,
@@ -72,6 +74,7 @@ const QUALITY_TIERS = Object.freeze({
     shadows: true,
     shadowMapSize: 1024,
     exposure: 1.08,
+    envIntensity: 0.48,
     fogScale: 1.0,
     cameraFar: 340,
     cullAhead: 102,
@@ -85,6 +88,7 @@ const QUALITY_TIERS = Object.freeze({
     shadows: true,
     shadowMapSize: 2048,
     exposure: 1.12,
+    envIntensity: 0.62,
     fogScale: 0.88,
     cameraFar: 360,
     cullAhead: 210,
@@ -1260,6 +1264,22 @@ async function bootstrap() {
   renderer.shadowMap.type = THREE.PCFShadowMap;
 
   const scene = new THREE.Scene();
+
+  // Procedural IBL (PMREMGenerator + RoomEnvironment) for metallic/chrome & glass reflections
+  let envRT = null;
+  try {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    pmrem.compileEquirectangularShader();
+    const roomEnv = new RoomEnvironment();
+    envRT = pmrem.fromScene(roomEnv, 0.04);
+    scene.environment = envRT.texture;
+    scene.environmentIntensity = initialQuality.envIntensity;
+    roomEnv.dispose();
+    pmrem.dispose();
+  } catch {
+    scene.environment = null;
+  }
+
   const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.25, initialQuality.cameraFar);
   camera.position.set(0, 4.2, 8);
 
@@ -1411,6 +1431,9 @@ async function bootstrap() {
     const q = QUALITY_TIERS[tier];
     renderer.shadowMap.enabled = q.shadows;
     renderer.toneMappingExposure = q.exposure;
+    if (scene.environment) {
+      scene.environmentIntensity = q.envIntensity;
+    }
     sunLight.castShadow = q.shadows;
     if (q.shadows && sunLight.shadow.mapSize.x !== q.shadowMapSize) {
       sunLight.shadow.mapSize.set(q.shadowMapSize, q.shadowMapSize);
