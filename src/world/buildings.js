@@ -1527,8 +1527,15 @@ function createSharedResources(tracker, tier, assets, chunkMood = '') {
           ...(facadeDetail
             ? {
                 roughnessMap: facadeDetail.roughnessMap,
-                bumpMap: facadeDetail.bumpMap,
-                bumpScale: 0.022,
+                ...(facadeDetail.normalMap
+                  ? {
+                      normalMap: facadeDetail.normalMap,
+                      normalScale: new THREE.Vector2(0.62, 0.62),
+                    }
+                  : {
+                      bumpMap: facadeDetail.bumpMap,
+                      bumpScale: 0.022,
+                    }),
               }
             : {}),
           roughness: facadeDetail ? 1.0 : 0.88,

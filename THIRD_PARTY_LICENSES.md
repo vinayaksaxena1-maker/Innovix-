@@ -43,3 +43,14 @@ All runtime libraries, fonts, development tools, and vendored 3D assets used in 
 ## 4. Original Procedural Assets
 
 All custom Kanpur Rush procedural 3D meshes, `CanvasTexture` generators (cracked asphalt, Devanagari Hindi shop boards, Indian truck art panels, weathered building facades), mission definitions, and Web Audio synthesis are original work created for this project.
+
+## 4. Vendored CC0 Photo-Scanned PBR Textures (Poly Haven)
+
+- **Creator:** Poly Haven (`https://polyhaven.com`)
+- **License:** CC0 1.0 Universal (Public Domain Dedication)
+
+| Texture Set | Local Path (under `public/textures/polyhaven/`) | Maps Included | Purpose |
+|---|---|---|---|
+| `asphalt_02` | `asphalt_02/` | `diff_1k.jpg`, `nor_gl_1k.jpg`, `rough_1k.jpg` | Real cracked asphalt road surface |
+| `plastered_wall_02` | `plastered_wall_02/` | `nor_gl_1k.jpg`, `rough_1k.jpg` | Real weathered plaster normal/roughness on building facades |
+| `red_brick_pavers` | `red_brick_pavers/` | `diff_1k.jpg`, `nor_gl_1k.jpg`, `rough_1k.jpg` | Real brick pavers on Kanpur footpaths & tang gali shortcut lanes |

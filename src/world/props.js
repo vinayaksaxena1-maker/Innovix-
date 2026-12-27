@@ -99,7 +99,18 @@ function createTracker() {
       return m;
     },
     stdMat(params) {
-      const m = new THREE.MeshStandardMaterial(params);
+      let finalParams = params;
+      if (params && params.envMapIntensity === undefined) {
+        const rough = params.roughness ?? 0.6;
+        const metal = params.metalness ?? 0.0;
+        const envMapIntensity = metal >= 0.5 || rough <= 0.28
+          ? 1.2
+          : rough > 0.75
+            ? 0.55
+            : 0.85;
+        finalParams = { ...params, envMapIntensity };
+      }
+      const m = new THREE.MeshStandardMaterial(finalParams);
       materials.add(m);
       return m;
     },

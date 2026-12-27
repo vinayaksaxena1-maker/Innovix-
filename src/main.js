@@ -11,6 +11,10 @@
 import './styles.css';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 
 import {
   BIKE_SPECS,
@@ -181,6 +185,35 @@ function createSkyDome() {
       uniform vec3 uSunColor;
       uniform vec3 uSunDir;
       varying vec3 vWorldDir;
+
+      float hash21(vec2 p) {
+        p = fract(p * vec2(123.34, 456.21));
+        p += dot(p, p + 45.32);
+        return fract(p.x * p.y);
+      }
+
+      float vnoise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        float a = hash21(i);
+        float b = hash21(i + vec2(1.0, 0.0));
+        float c = hash21(i + vec2(0.0, 1.0));
+        float d = hash21(i + vec2(1.0, 1.0));
+        return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+      }
+
+      float fbm(vec2 p) {
+        float v = 0.0;
+        float a = 0.5;
+        for (int i = 0; i < 4; i++) {
+          v += a * vnoise(p);
+          p *= 2.04;
+          a *= 0.5;
+        }
+        return v;
+      }
+
       void main() {
         vec3 dir = normalize(vWorldDir);
         float h = clamp(dir.y, 0.0, 1.0);
@@ -196,6 +229,22 @@ function createSkyDome() {
         sky += uSunColor * pow(sunAmt, 5.0) * (0.14 + 0.12 * horizonBoost);
         sky += uSunColor * pow(sunAmt, 20.0) * 0.32;
         sky += uSunColor * smoothstep(0.9968, 0.9993, sunAmt) * 1.15;
+
+        // Soft volumetric cumulus clouds with sunward warm rim lighting
+        if (dir.y > 0.03) {
+          vec2 cloudUv = dir.xz / (dir.y + 0.24) * 1.35 + vec2(1.7, -0.8);
+          float c1 = fbm(cloudUv);
+          float c2 = fbm(cloudUv * 2.1 + vec2(3.1, 1.4));
+          float density = smoothstep(0.49, 0.78, c1 * 0.78 + c2 * 0.22);
+          float horizonFade = smoothstep(0.03, 0.20, dir.y) * (1.0 - smoothstep(0.75, 0.98, dir.y) * 0.35);
+          float alpha = density * horizonFade * 0.62;
+          vec3 cloudShadow = mix(uMidColor * 0.72, vec3(0.56, 0.58, 0.64), 0.35);
+          vec3 cloudLit = mix(vec3(0.98, 0.95, 0.90), uSunColor, 0.35 + 0.35 * pow(sunAmt, 3.0));
+          float shade = smoothstep(0.46, 0.80, c1 + 0.12 * sunAmt);
+          vec3 cloudCol = mix(cloudShadow, cloudLit, shade);
+          sky = mix(sky, cloudCol, alpha);
+        }
+
         gl_FragColor = vec4(sky, 1.0);
       }
     `,
@@ -222,16 +271,98 @@ function createSkyDome() {
       mat.uniforms.uMidColor.value.copy(mid);
       mat.uniforms.uHorizonColor.value.copy(horizon);
       mat.uniforms.uSunColor.value.set(mood.sunColor || '#ffe8b8');
-      const elevRad = THREE.MathUtils.degToRad(clamp(mood.sunElevation ?? 26, 8, 72));
-      const azimRad = THREE.MathUtils.degToRad(-56);
-      mat.uniforms.uSunDir.value
-        .set(
-          Math.cos(elevRad) * Math.sin(azimRad),
-          Math.sin(elevRad),
-          -Math.cos(elevRad) * Math.cos(azimRad),
-        )
-        .normalize();
+      computeMoodSunDir(mood, mat.uniforms.uSunDir.value);
     },
+    dispose() {
+      geo.dispose();
+      mat.dispose();
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Outdoor Sky-Matched PMREM Environment (Sky Dome + Sun Disc + Ground Bounce)
+// ---------------------------------------------------------------------------
+
+function computeMoodSunDir(mood, out = new THREE.Vector3()) {
+  const elevRad = THREE.MathUtils.degToRad(clamp(mood?.sunElevation ?? 26, 8, 72));
+  const azimRad = THREE.MathUtils.degToRad(-56);
+  return out
+    .set(
+      Math.cos(elevRad) * Math.sin(azimRad),
+      Math.sin(elevRad),
+      -Math.cos(elevRad) * Math.cos(azimRad),
+    )
+    .normalize();
+}
+
+function createOutdoorEnvScene(mood) {
+  const envScene = new THREE.Scene();
+  const top = new THREE.Color(mood?.skyTop || '#4a93cc');
+  const horizon = new THREE.Color(mood?.skyHorizon || '#ffdca8');
+  const ground = new THREE.Color(mood?.hemiGround || '#b58d63');
+  const dusk = isDuskMood(mood);
+  const mid = new THREE.Color(dusk ? '#df9c7a' : '#9ec6dc');
+  if (!dusk) {
+    mid.lerp(top, 0.14);
+  } else {
+    mid.lerp(horizon, 0.35);
+  }
+  const sunColor = new THREE.Color(mood?.sunColor || '#ffe8b8');
+  const sunDir = computeMoodSunDir(mood);
+
+  const geo = new THREE.SphereGeometry(24, 32, 16);
+  const mat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    uniforms: {
+      uTopColor: { value: top },
+      uMidColor: { value: mid },
+      uHorizonColor: { value: horizon },
+      uGroundColor: { value: ground.multiplyScalar(0.68) },
+      uSunColor: { value: sunColor },
+      uSunDir: { value: sunDir },
+    },
+    vertexShader: /* glsl */ `
+      varying vec3 vDir;
+      void main() {
+        vDir = normalize(position);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uTopColor;
+      uniform vec3 uMidColor;
+      uniform vec3 uHorizonColor;
+      uniform vec3 uGroundColor;
+      uniform vec3 uSunColor;
+      uniform vec3 uSunDir;
+      varying vec3 vDir;
+      void main() {
+        vec3 dir = normalize(vDir);
+        vec3 col;
+        if (dir.y >= 0.0) {
+          float h = clamp(dir.y, 0.0, 1.0);
+          float lowToMid = smoothstep(0.0, 0.24, h);
+          float midToTop = smoothstep(0.18, 0.72, h);
+          col = mix(uHorizonColor, uMidColor, lowToMid);
+          col = mix(col, uTopColor, midToTop);
+          float sunAmt = max(dot(dir, normalize(uSunDir)), 0.0);
+          col += uSunColor * pow(sunAmt, 10.0) * 0.65;
+          col += uSunColor * smoothstep(0.992, 0.9985, sunAmt) * 2.8;
+        } else {
+          float g = clamp(-dir.y, 0.0, 1.0);
+          col = mix(uHorizonColor * 0.72, uGroundColor, smoothstep(0.0, 0.45, g));
+        }
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  });
+  const sphere = new THREE.Mesh(geo, mat);
+  envScene.add(sphere);
+
+  return {
+    scene: envScene,
     dispose() {
       geo.dispose();
       mat.dispose();
@@ -1209,10 +1340,11 @@ async function bootstrap() {
     throw new Error('Missing required #game-canvas or #hud-root element.');
   }
 
-  // Load save + Devanagari fonts + Rapier WASM in parallel
+  // Load save + Devanagari fonts + CC0 Polyhaven PBR maps + Rapier WASM in parallel
   const [loadedSave] = await Promise.all([
     loadSave(),
     assets.preloadFonts(),
+    assets.preloadPBRTextures(),
     initPhysics(),
   ]);
 
@@ -1265,23 +1397,87 @@ async function bootstrap() {
 
   const scene = new THREE.Scene();
 
-  // Procedural IBL (PMREMGenerator + RoomEnvironment) for metallic/chrome & glass reflections
+  // Sky-matched Outdoor PMREM IBL (sun + horizon + ground bounce) with RoomEnvironment fallback
   let envRT = null;
-  try {
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    pmrem.compileEquirectangularShader();
-    const roomEnv = new RoomEnvironment();
-    envRT = pmrem.fromScene(roomEnv, 0.04);
-    scene.environment = envRT.texture;
-    scene.environmentIntensity = initialQuality.envIntensity;
-    roomEnv.dispose();
-    pmrem.dispose();
-  } catch {
-    scene.environment = null;
+  let lastEnvKey = '';
+  const pmremGenerator = (() => {
+    try {
+      const p = new THREE.PMREMGenerator(renderer);
+      p.compileEquirectangularShader();
+      return p;
+    } catch {
+      return null;
+    }
+  })();
+
+  function bakeEnvironmentForMood(mood) {
+    if (!pmremGenerator) return;
+    const key = [
+      mood?.id ?? 'default',
+      mood?.skyTop ?? '#4a93cc',
+      mood?.skyHorizon ?? '#ffdca8',
+      mood?.sunColor ?? '#ffe8b8',
+      mood?.sunElevation ?? 26,
+      mood?.hemiGround ?? '#b58d63',
+    ].join('|');
+    if (key === lastEnvKey && envRT) return;
+    lastEnvKey = key;
+
+    const prevRT = envRT;
+    try {
+      const outdoor = createOutdoorEnvScene(mood);
+      envRT = pmremGenerator.fromScene(outdoor.scene, 0.03);
+      outdoor.dispose();
+    } catch {
+      try {
+        const roomEnv = new RoomEnvironment();
+        envRT = pmremGenerator.fromScene(roomEnv, 0.04);
+        roomEnv.dispose();
+      } catch {
+        envRT = null;
+      }
+    }
+    if (prevRT && prevRT !== envRT) {
+      prevRT.dispose();
+    }
+    scene.environment = envRT ? envRT.texture : null;
+    scene.environmentIntensity = QUALITY_TIERS[qualityTier].envIntensity;
   }
+
+  const sunDirVec = computeMoodSunDir(null);
+  bakeEnvironmentForMood(null);
 
   const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.25, initialQuality.cameraFar);
   camera.position.set(0, 4.2, 8);
+
+  // High-tier HDR selective bloom pipeline (RenderPass -> UnrealBloomPass -> OutputPass)
+  let composer = null;
+  let bloomPass = null;
+  function ensurePostProcessing() {
+    if (composer || qualityTier !== 'high') return;
+    try {
+      const w = Math.max(1, window.innerWidth);
+      const h = Math.max(1, window.innerHeight);
+      const rt = new THREE.WebGLRenderTarget(w, h, {
+        type: THREE.HalfFloatType,
+        samples: 0,
+      });
+      composer = new EffectComposer(renderer, rt);
+      composer.addPass(new RenderPass(scene, camera));
+      bloomPass = new UnrealBloomPass(
+        new THREE.Vector2(Math.max(1, Math.floor(w * 0.5)), Math.max(1, Math.floor(h * 0.5))),
+        0.22, // strength (tuned per mood in applyMood)
+        0.32, // radius
+        0.96, // high threshold so daylight sky/walls stay crisp
+      );
+      composer.addPass(bloomPass);
+      composer.addPass(new OutputPass());
+    } catch {
+      composer = null;
+      bloomPass = null;
+    }
+  }
+  ensurePostProcessing();
 
   // Sky & Golden-Hour Lighting Rig
   const skyDome = createSkyDome();
@@ -1294,20 +1490,21 @@ async function bootstrap() {
   scene.add(hemiLight);
 
   const sunLight = new THREE.DirectionalLight('#ffe8b8', 2.05);
-  sunLight.position.set(-28, 34, -18);
+  sunLight.position.copy(sunDirVec).multiplyScalar(52);
   sunLight.castShadow = initialQuality.shadows;
   sunLight.shadow.mapSize.set(
     initialQuality.shadowMapSize || 512,
     initialQuality.shadowMapSize || 512,
   );
+  sunLight.shadow.radius = qualityTier === 'high' ? 3.5 : qualityTier === 'medium' ? 2.2 : 1.0;
   sunLight.shadow.camera.near = 2;
-  sunLight.shadow.camera.far = 140;
-  sunLight.shadow.camera.left = -36;
-  sunLight.shadow.camera.right = 36;
-  sunLight.shadow.camera.top = 38;
-  sunLight.shadow.camera.bottom = -38;
-  sunLight.shadow.bias = -0.0005;
-  sunLight.shadow.normalBias = 0.035;
+  sunLight.shadow.camera.far = 110;
+  sunLight.shadow.camera.left = -16;
+  sunLight.shadow.camera.right = 16;
+  sunLight.shadow.camera.top = 20;
+  sunLight.shadow.camera.bottom = -20;
+  sunLight.shadow.bias = -0.00035;
+  sunLight.shadow.normalBias = 0.025;
   scene.add(sunLight);
   scene.add(sunLight.target);
 
@@ -1322,14 +1519,58 @@ async function bootstrap() {
   const garagePedestal = createGaragePedestal();
   scene.add(garagePedestal.group);
 
-  // Fog
+  // Fog + lightweight volumetric golden-hour dust/haze motes (zero raymarching cost)
   const fog = new THREE.FogExp2('#f5d8b2', 0.0040);
   scene.fog = fog;
+
+  const hazeMotes = (() => {
+    const count = 160;
+    const positions = new Float32Array(count * 3);
+    const rng = createSeededRng(772299);
+    for (let i = 0; i < count; i += 1) {
+      positions[i * 3] = (rng() - 0.5) * 24;
+      positions[i * 3 + 1] = 0.6 + rng() * 8.5;
+      positions[i * 3 + 2] = -rng() * 58 + 6;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 64;
+    canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+      g.addColorStop(0, 'rgba(255, 240, 200, 0.95)');
+      g.addColorStop(0.45, 'rgba(255, 224, 168, 0.35)');
+      g.addColorStop(1, 'rgba(255, 210, 140, 0.0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 64, 64);
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const mat = new THREE.PointsMaterial({
+      map: tex,
+      size: 0.42,
+      transparent: true,
+      opacity: 0.36,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      color: new THREE.Color('#ffe2b0'),
+    });
+    const points = new THREE.Points(geo, mat);
+    points.name = 'volumetric_haze_motes';
+    points.frustumCulled = false;
+    points.visible = initialQuality.id !== 'low';
+    scene.add(points);
+    return { points, geo, mat, tex };
+  })();
 
   // Dynamic level state containers
   let physics = null;
   let worldGroup = null;
   let chunkRecords = []; // { chunk, group, zStart, zEnd }
+  let animatedWaterMats = []; // River water MeshStandardMaterials (UV scroll on med/high)
   let propRecords = []; // { id, type, handle, knockable, body }
   let coinRecords = []; // { id, handle, group, collected, baseY }
   let trafficRecords = []; // { id, type, vehicle, handle, baseX, speed, direction, lane }
@@ -1375,6 +1616,8 @@ async function bootstrap() {
   let lastFpsSampleMs = lastFrameMs;
   let fpsFrames = 0;
   let currentFps = 60;
+  let lowFpsStreak = 0;
+  let adaptiveCooldownSec = 3.0;
   let prevCountdownInt = 4;
   let exitConfirmOpen = false;
   let shotCameraOverride = null; // When non-null, freezes drift for deterministic ?shot= captures
@@ -1399,13 +1642,34 @@ async function bootstrap() {
     camera.aspect = w / h;
     camera.far = q.cameraFar;
     camera.updateProjectionMatrix();
+    if (composer && qualityTier === 'high') {
+      composer.setPixelRatio(dpr);
+      composer.setSize(w, h);
+      if (bloomPass) {
+        bloomPass.resolution.set(Math.max(1, Math.floor(w * 0.5)), Math.max(1, Math.floor(h * 0.5)));
+      }
+    }
   }
 
   function applyMood(mood) {
     if (!mood) return;
     const q = QUALITY_TIERS[qualityTier];
+    const dusk = isDuskMood(mood);
+    computeMoodSunDir(mood, sunDirVec);
     skyDome.applyMood(mood);
     skylineRing.applyMood(mood);
+    bakeEnvironmentForMood(mood);
+    if (bloomPass) {
+      // Step 10: Emissive headlights, taillights, police sirens & dusk lamps bloom crisply without sky washout
+      bloomPass.threshold = dusk ? 0.86 : 0.94;
+      bloomPass.strength = dusk ? 0.42 : 0.28;
+      bloomPass.radius = dusk ? 0.42 : 0.36;
+    }
+    if (hazeMotes) {
+      hazeMotes.points.visible = qualityTier !== 'low';
+      hazeMotes.mat.color.set(mood.sunColor || '#ffe2b0');
+      hazeMotes.mat.opacity = dusk ? 0.26 : qualityTier === 'high' ? 0.38 : 0.24;
+    }
     const hasBridge = Boolean(activeLevel?.chunkSequence?.some((c) => String(c).includes('bridge')));
     skylineRing.setGroundVisible(!hasBridge);
     const fogColor = mood.fogColor || '#f5d8b2';
@@ -1415,6 +1679,7 @@ async function bootstrap() {
 
     sunLight.color.set(mood.sunColor || '#ffe8b8');
     sunLight.intensity = mood.sunIntensity ?? 2.05;
+    sunLight.position.copy(sunLight.target.position).addScaledVector(sunDirVec, 52);
     hemiLight.color.set(mood.ambientColor || '#9abfe8');
     hemiLight.groundColor.set(mood.hemiGround || '#c99c6e');
     hemiLight.intensity = mood.ambientIntensity ?? 1.05;
@@ -1435,6 +1700,7 @@ async function bootstrap() {
       scene.environmentIntensity = q.envIntensity;
     }
     sunLight.castShadow = q.shadows;
+    sunLight.shadow.radius = tier === 'high' ? 3.5 : tier === 'medium' ? 2.2 : 1.0;
     if (q.shadows && sunLight.shadow.mapSize.x !== q.shadowMapSize) {
       sunLight.shadow.mapSize.set(q.shadowMapSize, q.shadowMapSize);
       if (sunLight.shadow.map) {
@@ -1444,6 +1710,7 @@ async function bootstrap() {
     }
     renderer.shadowMap.needsUpdate = true;
     materialCache = assets.createMaterialCache(qualityTier);
+    if (tier === 'high') ensurePostProcessing();
     applyRendererSize();
     applyMood(activeLevel.mood);
 
@@ -1513,6 +1780,7 @@ async function bootstrap() {
       for (const h of rec.disposables) h.dispose();
     }
     chunkRecords = [];
+    animatedWaterMats = [];
 
     for (const rec of propRecords) {
       if (rec.handle && physics) physics.removeBody(rec.handle);
@@ -1791,6 +2059,9 @@ async function bootstrap() {
       const roadSeg = createRoadSegment(roadChunk, assets, qualityTier);
       cGroup.add(roadSeg.group);
       disposables.push(roadSeg);
+      if (Array.isArray(roadSeg.group?.userData?.animatedWaterMats)) {
+        animatedWaterMats.push(...roadSeg.group.userData.animatedWaterMats);
+      }
 
       for (const side of [-1, 1]) {
         const bChunk = adaptChunkForWorld(chunk, activeLayout, side);
@@ -3069,12 +3340,8 @@ async function bootstrap() {
       camera.fov = shotCameraOverride.fov ?? 60;
       camera.rotation.z = 0;
       camera.updateProjectionMatrix();
-      sunLight.position.set(
-        shotCameraOverride.look[0] - 24,
-        30,
-        shotCameraOverride.look[2] + 10,
-      );
       sunLight.target.position.set(shotCameraOverride.look[0], 0, shotCameraOverride.look[2]);
+      sunLight.position.copy(sunLight.target.position).addScaledVector(sunDirVec, 52);
       updateChunkCulling(shotCameraOverride.look[2]);
       return;
     }
@@ -3107,15 +3374,16 @@ async function bootstrap() {
       camera.lookAt(camLookCurrent);
       camera.fov = 58;
       camera.updateProjectionMatrix();
-      sunLight.position.set(-28, 28, -8);
       sunLight.target.position.set(0, 0, -24);
+      sunLight.position.copy(sunLight.target.position).addScaledVector(sunDirVec, 52);
       updateChunkCulling(-10);
       return;
     }
 
     // Dynamic third-person chase cam (+Z behind bike looking down -Z)
     const speedRatio = clamp(bikeState.speed / 30, 0, 1.3);
-    const desiredFov = lerp(58, 68, clamp(speedRatio * (bikeState.boosting ? 1.15 : 0.9), 0, 1));
+    const maxFov = bikeState.boosting ? 71 : 67.5;
+    const desiredFov = lerp(58, maxFov, clamp(speedRatio * (bikeState.boosting ? 1.15 : 0.9), 0, 1));
     camera.fov = lerp(camera.fov, desiredFov, 1 - Math.exp(-6 * dt));
     camera.updateProjectionMatrix();
 
@@ -3147,10 +3415,13 @@ async function bootstrap() {
     camRollCurrent = lerp(camRollCurrent, -bikeState.steer * 0.045 * clamp(speedRatio, 0.2, 1), 1 - Math.exp(-7 * dt));
     camera.rotation.z = camRollCurrent;
 
-    // Track directional sun shadow box ahead of bike
-    const focusZ = bikeState.z - 18;
-    sunLight.position.set(bikeState.x - 26, 32, focusZ + 12);
-    sunLight.target.position.set(bikeState.x, 0, focusZ);
+    // Texel-snapped directional shadow box ahead of bike (prevents shadow edge shimmering)
+    const focusZ = bikeState.z - 16;
+    const snap = 48 / Math.max(512, QUALITY_TIERS[qualityTier].shadowMapSize || 1024);
+    const sx = Math.round(bikeState.x / snap) * snap;
+    const sz = Math.round(focusZ / snap) * snap;
+    sunLight.target.position.set(sx, 0, sz);
+    sunLight.position.copy(sunLight.target.position).addScaledVector(sunDirVec, 52);
     updateChunkCulling(bikeState.z);
 
     // Guide chevron targets nearest upcoming shortcut within 55m, else drop gate beacon
@@ -3174,7 +3445,42 @@ async function bootstrap() {
   // -------------------------------------------------------------------------
 
   function renderFrame() {
-    renderer.render(scene, camera);
+    if (animatedWaterMats.length > 0 && qualityTier !== 'low') {
+      const flowX = (elapsedClock * 0.045) % 1;
+      const flowY = (elapsedClock * 0.018) % 1;
+      const ripplePulse = 0.20 + Math.sin(elapsedClock * 2.2) * 0.05;
+      let normUpdated = false;
+      for (const wm of animatedWaterMats) {
+        if (wm.map) {
+          wm.map.offset.set(flowX, flowY);
+        }
+        if (wm.isMeshPhysicalMaterial && wm.normalScale) {
+          wm.normalScale.set(ripplePulse, ripplePulse);
+        }
+        if (!normUpdated && wm.normalMap) {
+          wm.normalMap.offset.set((elapsedClock * 0.068) % 1, -(elapsedClock * 0.024) % 1);
+          normUpdated = true;
+        }
+      }
+    }
+    if (hazeMotes && hazeMotes.points.visible) {
+      hazeMotes.points.position.set(
+        bikeState.x * 0.65 + Math.sin(elapsedClock * 0.35) * 0.8,
+        Math.sin(elapsedClock * 0.55) * 0.18,
+        bikeState.z,
+      );
+    }
+    if (qualityTier === 'high' && composer) {
+      try {
+        composer.render();
+      } catch {
+        composer = null;
+        bloomPass = null;
+        renderer.render(scene, camera);
+      }
+    } else {
+      renderer.render(scene, camera);
+    }
     if (!firstFrameRendered) {
       firstFrameRendered = true;
       window.__KANPUR_RUSH__.ready = true;
@@ -3190,12 +3496,32 @@ async function bootstrap() {
     const clampedDt = Math.min(rawDt, MAX_FRAME_DT);
     elapsedClock += clampedDt;
 
-    // FPS tracker
+    // FPS tracker + non-destructive adaptive quality downshift guard
     fpsFrames += 1;
+    if (adaptiveCooldownSec > 0) adaptiveCooldownSec -= clampedDt;
     if (nowMs - lastFpsSampleMs >= 400) {
       currentFps = Math.round((fpsFrames * 1000) / Math.max(1, nowMs - lastFpsSampleMs));
       fpsFrames = 0;
       lastFpsSampleMs = nowMs;
+      if (
+        fsm.getState() === STATES.PLAYING &&
+        !shotCameraOverride &&
+        !isCapture &&
+        !document.hidden &&
+        adaptiveCooldownSec <= 0
+      ) {
+        if (currentFps > 0 && currentFps < 24 && qualityTier !== 'low') {
+          lowFpsStreak += 1;
+          if (lowFpsStreak >= 8) {
+            const nextTier = qualityTier === 'high' ? 'medium' : 'low';
+            lowFpsStreak = 0;
+            adaptiveCooldownSec = 6.0;
+            applyQuality(nextTier, { persist: false, rebuild: false });
+          }
+        } else {
+          lowFpsStreak = Math.max(0, lowFpsStreak - 1);
+        }
+      }
     }
 
     // Sync touch/PC mode changes dynamically

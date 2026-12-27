@@ -14,7 +14,86 @@ const glbCache = new Map(); // normalizedPath -> THREE.Group (template)
 const glbPending = new Map(); // normalizedPath -> Promise<THREE.Group>
 const warnedPaths = new Set();
 const textureCache = new Map(); // cacheKey -> THREE.Texture
+const realPBRCache = new Map(); // kind ('asphalt'|'plaster'|'brick') -> { map?, normalMap, roughnessMap }
 const materialCaches = new Map(); // tier -> cacheObj
+
+const POLYHAVEN_PBR_MANIFEST = Object.freeze({
+  asphalt: Object.freeze({
+    diff: './textures/polyhaven/asphalt_02/diff_1k.jpg',
+    normal: './textures/polyhaven/asphalt_02/nor_gl_1k.jpg',
+    rough: './textures/polyhaven/asphalt_02/rough_1k.jpg',
+    repeatX: 3,
+    repeatY: 12,
+  }),
+  plaster: Object.freeze({
+    normal: './textures/polyhaven/plastered_wall_02/nor_gl_1k.jpg',
+    rough: './textures/polyhaven/plastered_wall_02/rough_1k.jpg',
+    repeatX: 2,
+    repeatY: 2,
+  }),
+  brick: Object.freeze({
+    diff: './textures/polyhaven/red_brick_pavers/diff_1k.jpg',
+    normal: './textures/polyhaven/red_brick_pavers/nor_gl_1k.jpg',
+    rough: './textures/polyhaven/red_brick_pavers/rough_1k.jpg',
+    repeatX: 2,
+    repeatY: 2,
+  }),
+});
+
+function loadPBRImage(loader, url, { isColor = false, repeatX = 1, repeatY = 1 } = {}) {
+  return new Promise((resolve) => {
+    loader.load(
+      url,
+      (tex) => {
+        tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(repeatX, repeatY);
+        tex.minFilter = THREE.LinearMipmapLinearFilter;
+        tex.magFilter = THREE.LinearFilter;
+        tex.generateMipmaps = true;
+        tex.anisotropy = 8;
+        tex.needsUpdate = true;
+        resolve(tex);
+      },
+      undefined,
+      () => resolve(null),
+    );
+  });
+}
+
+/**
+ * Preloads vendored CC0 Polyhaven 1K photo-scanned PBR maps in parallel.
+ * Safe in headless Node/Vitest (resolves immediately with empty cache).
+ */
+export async function preloadPBRTextures() {
+  if (typeof document === 'undefined' || typeof Image === 'undefined') {
+    return realPBRCache;
+  }
+  const loader = new THREE.TextureLoader();
+  const entries = Object.entries(POLYHAVEN_PBR_MANIFEST);
+  await Promise.allSettled(
+    entries.map(async ([kind, spec]) => {
+      if (realPBRCache.has(kind)) return;
+      const [map, normalMap, roughnessMap] = await Promise.all([
+        spec.diff
+          ? loadPBRImage(loader, spec.diff, { isColor: true, repeatX: spec.repeatX, repeatY: spec.repeatY })
+          : Promise.resolve(null),
+        loadPBRImage(loader, spec.normal, { isColor: false, repeatX: spec.repeatX, repeatY: spec.repeatY }),
+        loadPBRImage(loader, spec.rough, { isColor: false, repeatX: spec.repeatX, repeatY: spec.repeatY }),
+      ]);
+      if (normalMap && roughnessMap) {
+        const entry = { ...(map ? { map } : {}), normalMap, roughnessMap };
+        realPBRCache.set(kind, entry);
+      }
+    }),
+  );
+  return realPBRCache;
+}
+
+export function getRealPBRSet(kind) {
+  return realPBRCache.get(kind) ?? null;
+}
 
 function seededNoise(seed) {
   let s = seed >>> 0;
@@ -263,20 +342,20 @@ export function createRoadTexture(variant = 'main') {
     ctx.fillStyle = rightDust;
     ctx.fillRect(402, 0, 110, 512);
   } else {
-    // Sun-baked dusty Kanpur asphalt base (lighter concrete-taupe for bridge)
+    // Weathered dark-charcoal Indian tar asphalt base (concrete-grey for bridge)
     const isBridge = variant === 'bridge';
-    ctx.fillStyle = isBridge ? '#837c72' : '#746b60';
+    ctx.fillStyle = isBridge ? '#5c5954' : '#4a4845';
     ctx.fillRect(0, 0, 512, 512);
 
     // Soft broad sun-baked mineral variation patches (prevents flat tiling)
-    for (let i = 0; i < 14; i += 1) {
+    for (let i = 0; i < 16; i += 1) {
       const mx = rng() * 512;
       const my = rng() * 512;
       const mr = 55 + rng() * 95;
-      const light = rng() > 0.45;
+      const light = rng() > 0.48;
       const mg = ctx.createRadialGradient(mx, my, 4, mx, my, mr);
-      mg.addColorStop(0, light ? 'rgba(182, 166, 142, 0.14)' : 'rgba(84, 76, 66, 0.11)');
-      mg.addColorStop(1, 'rgba(116, 107, 96, 0)');
+      mg.addColorStop(0, light ? 'rgba(130, 122, 110, 0.16)' : 'rgba(34, 32, 30, 0.22)');
+      mg.addColorStop(1, 'rgba(74, 72, 69, 0)');
       ctx.fillStyle = mg;
       ctx.beginPath();
       ctx.arc(mx, my, mr, 0, Math.PI * 2);
@@ -284,15 +363,15 @@ export function createRoadTexture(variant = 'main') {
     }
 
     // Tactile stone aggregate grit speckle (dark basalt + warm quartz/sand flecks)
-    const gritBase = isBridge ? 128 : 114;
+    const gritBase = isBridge ? 92 : 76;
     for (let i = 0; i < 14000; i += 1) {
       const x = rng() * 512;
       const y = rng() * 512;
-      const delta = (rng() - 0.48) * 96;
-      const v = Math.max(46, Math.min(210, Math.floor(gritBase + delta)));
+      const delta = (rng() - 0.48) * 86;
+      const v = Math.max(26, Math.min(185, Math.floor(gritBase + delta)));
       const sz = rng() > 0.8 ? 2.1 : 1.25;
-      const alpha = 0.18 + rng() * 0.24;
-      ctx.fillStyle = `rgba(${v + 7}, ${v + 1}, ${v - 6}, ${alpha.toFixed(2)})`;
+      const alpha = 0.20 + rng() * 0.26;
+      ctx.fillStyle = `rgba(${v + 5}, ${v + 2}, ${v - 2}, ${alpha.toFixed(2)})`;
       ctx.fillRect(x, y, sz, sz);
     }
 
@@ -834,14 +913,59 @@ export function createBuildingFacadeTexture(style = 'terracotta') {
   }
 
   // Water-stain streaks descending from cornice
-  for (let i = 0; i < 18; i += 1) {
+  for (let i = 0; i < 24; i += 1) {
     const sx = rng() * 256;
-    const len = 60 + rng() * 220;
+    const len = 70 + rng() * 240;
     const g = ctx.createLinearGradient(sx, 0, sx, len);
     g.addColorStop(0, pal.stain);
     g.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = g;
-    ctx.fillRect(sx, 0, 4 + rng() * 8, len);
+    ctx.fillRect(sx, 0, 3 + rng() * 9, len);
+  }
+
+  // Subtle parapet dampness & ground-splash dust gradient
+  const topDamp = ctx.createLinearGradient(0, 0, 0, 48);
+  topDamp.addColorStop(0, 'rgba(34, 38, 28, 0.28)');
+  topDamp.addColorStop(1, 'rgba(34, 38, 28, 0)');
+  ctx.fillStyle = topDamp;
+  ctx.fillRect(0, 0, 256, 48);
+
+  const botDust = ctx.createLinearGradient(0, 430, 0, 512);
+  botDust.addColorStop(0, 'rgba(62, 46, 32, 0)');
+  botDust.addColorStop(1, 'rgba(62, 46, 32, 0.34)');
+  ctx.fillStyle = botDust;
+  ctx.fillRect(0, 430, 256, 82);
+
+  // Chipped plaster patches exposing weathered grey lime-cement beneath
+  for (let i = 0; i < 10; i += 1) {
+    const px = rng() * 230 + 10;
+    const py = rng() * 440 + 36;
+    const pw = 10 + rng() * 22;
+    const ph = 7 + rng() * 16;
+    ctx.fillStyle = 'rgba(130, 122, 110, 0.30)';
+    ctx.beginPath();
+    ctx.ellipse(px, py, pw * 0.5, ph * 0.5, rng() * Math.PI, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(176, 168, 152, 0.22)';
+    ctx.beginPath();
+    ctx.ellipse(px + 2, py + 1, pw * 0.32, ph * 0.28, rng() * Math.PI, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Hairline masonry cracks
+  ctx.strokeStyle = 'rgba(36, 26, 18, 0.24)';
+  ctx.lineWidth = 1.2;
+  for (let i = 0; i < 9; i += 1) {
+    let cx = rng() * 256;
+    let cy = 30 + rng() * 430;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    for (let s = 0; s < 5; s += 1) {
+      cx += (rng() - 0.5) * 16;
+      cy += 6 + rng() * 12;
+      ctx.lineTo(cx, cy);
+    }
+    ctx.stroke();
   }
 
   // Floor ledges (3 upper stories + ground fascia)
@@ -849,21 +973,42 @@ export function createBuildingFacadeTexture(style = 'terracotta') {
   for (const fy of floors) {
     ctx.fillStyle = pal.trim;
     ctx.fillRect(0, fy, 256, 12);
-    ctx.fillStyle = 'rgba(20, 14, 10, 0.25)';
-    ctx.fillRect(0, fy + 12, 256, 6);
+    ctx.fillStyle = 'rgba(20, 14, 10, 0.28)';
+    ctx.fillRect(0, fy + 12, 256, 7);
   }
 
-  // Shuttered windows with iron grill bars
+  // Shuttered windows with iron grill bars, subtle sky reflection & sill drip stains
   const winRows = [62, 190, 318];
   const winCols = [34, 106, 178];
   for (const wy of winRows) {
     for (const wx of winCols) {
+      // Rain drip stain directly below sill corners
+      for (const dx of [-2, 42]) {
+        const dg = ctx.createLinearGradient(wx + dx, wy + 64, wx + dx, wy + 92);
+        dg.addColorStop(0, 'rgba(36, 26, 18, 0.28)');
+        dg.addColorStop(1, 'rgba(36, 26, 18, 0)');
+        ctx.fillStyle = dg;
+        ctx.fillRect(wx + dx, wy + 64, 5, 28);
+      }
       // Frame
       ctx.fillStyle = pal.trim;
       ctx.fillRect(wx - 4, wy - 4, 52, 68);
-      // Dark interior recess
-      ctx.fillStyle = '#26211e';
+      // Interior recess with subtle sky-bounce gradient instead of flat black
+      const wg = ctx.createLinearGradient(wx, wy, wx, wy + 60);
+      wg.addColorStop(0, '#364452');
+      wg.addColorStop(0.45, '#262320');
+      wg.addColorStop(1, '#1a1715');
+      ctx.fillStyle = wg;
       ctx.fillRect(wx, wy, 44, 60);
+      // Subtle diagonal glass highlight reflection
+      ctx.fillStyle = 'rgba(220, 234, 246, 0.12)';
+      ctx.beginPath();
+      ctx.moveTo(wx + 4, wy + 28);
+      ctx.lineTo(wx + 24, wy + 2);
+      ctx.lineTo(wx + 34, wy + 2);
+      ctx.lineTo(wx + 4, wy + 40);
+      ctx.closePath();
+      ctx.fill();
       // Side shutters
       ctx.fillStyle = pal.shutter;
       ctx.fillRect(wx - 12, wy, 12, 60);
@@ -900,24 +1045,35 @@ export function createBuildingFacadeTexture(style = 'terracotta') {
 }
 
 /**
- * Cached linear (NoColorSpace) procedural roughnessMap + bumpMap pairs.
- * Used on medium/high tiers to eliminate flat plastic shading on asphalt and plastered walls.
+ * Cached linear (NoColorSpace) procedural roughnessMap + bumpMap + Sobel tangent-space normalMap triplets.
+ * Supported kinds: 'asphalt', 'plaster', 'water'.
+ * Used on medium/high tiers to eliminate flat plastic shading with zero extra draw calls.
  */
 export function createSurfaceDetailMaps(kind = 'asphalt') {
-  const isPlaster = kind === 'plaster';
-  const rKey = `detail:rough:${isPlaster ? 'plaster' : 'asphalt'}`;
-  const bKey = `detail:bump:${isPlaster ? 'plaster' : 'asphalt'}`;
-  if (textureCache.has(rKey) && textureCache.has(bKey)) {
+  const normKind = kind === 'plaster' ? 'plaster' : kind === 'water' ? 'water' : kind === 'brick' ? 'brick' : 'asphalt';
+  const realSet = realPBRCache.get(normKind);
+  if (realSet) {
+    return realSet;
+  }
+  const isPlaster = normKind === 'plaster';
+  const isWater = normKind === 'water';
+  const rKey = `detail:rough:${normKind}`;
+  const bKey = `detail:bump:${normKind}`;
+  const nKey = `detail:norm:${normKind}`;
+  if (textureCache.has(rKey) && textureCache.has(bKey) && textureCache.has(nKey)) {
     return {
       roughnessMap: textureCache.get(rKey),
       bumpMap: textureCache.get(bKey),
+      normalMap: textureCache.get(nKey),
     };
   }
 
   const size = 256;
   const roughData = new Uint8Array(size * size * 4);
   const bumpData = new Uint8Array(size * size * 4);
-  const rng = seededNoise(isPlaster ? 918273 : 482713);
+  const normData = new Uint8Array(size * size * 4);
+  const heightField = new Float32Array(size * size);
+  const rng = seededNoise(isPlaster ? 918273 : isWater ? 612397 : 482713);
 
   for (let y = 0; y < size; y++) {
     const v = y / size;
@@ -926,28 +1082,39 @@ export function createSurfaceDetailMaps(kind = 'asphalt') {
       const u = x / size;
       const n = rng();
       let roughVal;
-      let bumpVal;
+      let h;
 
-      if (isPlaster) {
+      if (isWater) {
+        // Multi-directional tileable sinusoidal ripple field for animated river water
+        const w1 = Math.sin((u * 6 + v * 3) * Math.PI * 2);
+        const w2 = Math.sin((u * 4 - v * 7) * Math.PI * 2 + 1.3) * 0.65;
+        const w3 = Math.cos((u * 11 + v * 9) * Math.PI * 2 + 2.4) * 0.35;
+        const w4 = Math.sin((u * 15 - v * 13) * Math.PI * 2 + 0.7) * 0.22;
+        h = Math.min(1, Math.max(0, 0.5 + (w1 + w2 + w3 + w4) * 0.20));
+        const r = Math.min(0.18, Math.max(0.05, 0.10 + (1 - h) * 0.05 + (n - 0.5) * 0.02));
+        roughVal = Math.round(r * 255);
+      } else if (isPlaster) {
         // Subtle weathered lime-plaster grain + gentle vertical rain streaks
         const streak = Math.sin(u * Math.PI * 14 + dampWave * 1.4) * 0.04;
         const patch = Math.sin(u * Math.PI * 4) * Math.cos(v * Math.PI * 4) * 0.03;
         const r = Math.min(0.97, Math.max(0.76, 0.86 + (n - 0.5) * 0.14 + streak + patch));
-        const b = Math.min(1, Math.max(0, 0.5 + (n - 0.5) * 0.52 + patch * 2.2));
+        h = Math.min(1, Math.max(0, 0.5 + (n - 0.5) * 0.52 + patch * 2.2));
         roughVal = Math.round(r * 255);
-        bumpVal = Math.round(b * 255);
       } else {
-        // Tire-polished tracks along x ~ 0.25 & 0.75 (smoother roughness) + coarse aggregate grit
+        // Tire-polished tracks along x ~ 0.27 & 0.73 (smoother roughness) + coarse aggregate grit
         const leftTrack = Math.exp(-Math.pow((u - 0.27) / 0.12, 2));
         const rightTrack = Math.exp(-Math.pow((u - 0.73) / 0.12, 2));
         const polish = Math.max(leftTrack, rightTrack) * 0.18;
         const r = Math.min(0.98, Math.max(0.66, 0.90 - polish + (n - 0.5) * 0.16));
-        const b = Math.min(1, Math.max(0, 0.5 + (n - 0.5) * 0.85 - polish * 0.4));
+        h = Math.min(1, Math.max(0, 0.5 + (n - 0.5) * 0.85 - polish * 0.4));
         roughVal = Math.round(r * 255);
-        bumpVal = Math.round(b * 255);
       }
 
-      const idx = (y * size + x) * 4;
+      const p = y * size + x;
+      heightField[p] = h;
+      const bumpVal = Math.round(h * 255);
+
+      const idx = p * 4;
       roughData[idx] = roughVal;
       roughData[idx + 1] = roughVal;
       roughData[idx + 2] = roughVal;
@@ -960,8 +1127,39 @@ export function createSurfaceDetailMaps(kind = 'asphalt') {
     }
   }
 
-  const repeatX = isPlaster ? 1 : 1;
-  const repeatY = isPlaster ? 1 : 4;
+  // Sobel tangent-space normal map derived from tileable heightField
+  const strength = isWater ? 2.6 : isPlaster ? 1.85 : 2.35;
+  for (let y = 0; y < size; y++) {
+    const ym = (y - 1 + size) % size;
+    const yp = (y + 1) % size;
+    for (let x = 0; x < size; x++) {
+      const xm = (x - 1 + size) % size;
+      const xp = (x + 1) % size;
+
+      const tl = heightField[ym * size + xm];
+      const t = heightField[ym * size + x];
+      const tr = heightField[ym * size + xp];
+      const l = heightField[y * size + xm];
+      const r = heightField[y * size + xp];
+      const bl = heightField[yp * size + xm];
+      const b = heightField[yp * size + x];
+      const br = heightField[yp * size + xp];
+
+      const dx = (tr + 2 * r + br - (tl + 2 * l + bl)) * strength;
+      const dy = (bl + 2 * b + br - (tl + 2 * t + tr)) * strength;
+      const dz = 1.0;
+      const invLen = 1.0 / Math.hypot(dx, dy, dz);
+
+      const idx = (y * size + x) * 4;
+      normData[idx] = Math.round((-dx * invLen * 0.5 + 0.5) * 255);
+      normData[idx + 1] = Math.round((-dy * invLen * 0.5 + 0.5) * 255);
+      normData[idx + 2] = Math.round((dz * invLen * 0.5 + 0.5) * 255);
+      normData[idx + 3] = 255;
+    }
+  }
+
+  const repeatX = isWater ? 6 : 1;
+  const repeatY = isWater ? 3 : isPlaster ? 1 : 4;
 
   const makeLinearTex = (data) => {
     const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
@@ -979,9 +1177,11 @@ export function createSurfaceDetailMaps(kind = 'asphalt') {
 
   const roughnessMap = makeLinearTex(roughData);
   const bumpMap = makeLinearTex(bumpData);
+  const normalMap = makeLinearTex(normData);
   textureCache.set(rKey, roughnessMap);
   textureCache.set(bKey, bumpMap);
-  return { roughnessMap, bumpMap };
+  textureCache.set(nKey, normalMap);
+  return { roughnessMap, bumpMap, normalMap };
 }
 
 export function createMaterialCache(tier = 'medium') {
@@ -997,22 +1197,40 @@ export function createMaterialCache(tier = 'medium') {
   const mats = {
     tier: normTier,
     asphalt: new THREE.MeshStandardMaterial({
-      map: createRoadTexture('main'),
-      ...(asphaltDetail ? { roughnessMap: asphaltDetail.roughnessMap, bumpMap: asphaltDetail.bumpMap, bumpScale: 0.028 } : {}),
+      map: asphaltDetail?.map ?? createRoadTexture('main'),
+      ...(asphaltDetail
+        ? {
+            roughnessMap: asphaltDetail.roughnessMap,
+            normalMap: asphaltDetail.normalMap,
+            normalScale: new THREE.Vector2(asphaltDetail.map ? 1.15 : 0.82, asphaltDetail.map ? 1.15 : 0.82),
+          }
+        : {}),
       roughness: asphaltDetail ? 1.0 : 0.92,
       metalness: 0.04,
       envMapIntensity: envIntensity,
     }),
     galiRoad: new THREE.MeshStandardMaterial({
       map: createRoadTexture('gali'),
-      ...(asphaltDetail ? { roughnessMap: asphaltDetail.roughnessMap, bumpMap: asphaltDetail.bumpMap, bumpScale: 0.024 } : {}),
+      ...(asphaltDetail
+        ? {
+            roughnessMap: asphaltDetail.roughnessMap,
+            normalMap: asphaltDetail.normalMap,
+            normalScale: new THREE.Vector2(0.68, 0.68),
+          }
+        : {}),
       roughness: asphaltDetail ? 1.0 : 0.95,
       metalness: 0.02,
       envMapIntensity: envIntensity,
     }),
     bridgeRoad: new THREE.MeshStandardMaterial({
       map: createRoadTexture('bridge'),
-      ...(asphaltDetail ? { roughnessMap: asphaltDetail.roughnessMap, bumpMap: asphaltDetail.bumpMap, bumpScale: 0.026 } : {}),
+      ...(asphaltDetail
+        ? {
+            roughnessMap: asphaltDetail.roughnessMap,
+            normalMap: asphaltDetail.normalMap,
+            normalScale: new THREE.Vector2(0.66, 0.66),
+          }
+        : {}),
       roughness: asphaltDetail ? 1.0 : 0.88,
       metalness: 0.06,
       envMapIntensity: envIntensity,

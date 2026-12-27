@@ -24,6 +24,7 @@
  */
 
 import * as THREE from 'three';
+import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { CHUNK_LENGTH, ROAD_HALF_WIDTH, GALI_WIDTH } from '../core/levels.js';
 
 const CURB_HEIGHT = 0.22;
@@ -85,6 +86,88 @@ let _sharedPotholeTexture = null;
 let _sharedBarkTexture = null;
 let _sharedArchSteelTexture = null;
 let _sharedGaliCobbleTexture = null;
+let _sharedRoadDisplacementMap = null;
+let _sharedGrassTuftTexture = null;
+
+function getSharedGrassTuftTexture() {
+  if (_sharedGrassTuftTexture) return _sharedGrassTuftTexture;
+  const canvas = makeCanvas(128, 128);
+  if (!canvas) return makeFallbackSolidTex(null, [92, 118, 52, 255]);
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, 128, 128);
+  let s = 99887766 >>> 0;
+  const rand = () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 0xffffffff;
+  };
+  for (let i = 0; i < 22; i += 1) {
+    const bx = 26 + rand() * 76;
+    const h = 42 + rand() * 72;
+    const lean = (rand() - 0.5) * 46;
+    const w = 4 + rand() * 5;
+    const grad = ctx.createLinearGradient(bx, 126, bx + lean, 126 - h);
+    grad.addColorStop(0, '#3e4f23');
+    grad.addColorStop(0.55, '#617a34');
+    grad.addColorStop(1, '#8ca04e');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(bx - w * 0.5, 128);
+    ctx.quadraticCurveTo(bx + lean * 0.45, 128 - h * 0.55, bx + lean, 128 - h);
+    ctx.quadraticCurveTo(bx + lean * 0.5 + w * 0.25, 128 - h * 0.5, bx + w * 0.5, 128);
+    ctx.closePath();
+    ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  _sharedGrassTuftTexture = tex;
+  return tex;
+}
+
+function getSharedRoadDisplacementMap() {
+  if (_sharedRoadDisplacementMap) return _sharedRoadDisplacementMap;
+  const size = 128;
+  const data = new Uint8Array(size * size * 4);
+  let s = 314159265 >>> 0;
+  const rand = () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 0xffffffff;
+  };
+  for (let y = 0; y < size; y += 1) {
+    const v = y / size;
+    for (let x = 0; x < size; x += 1) {
+      const u = x / size;
+      // Subtle drainage crown (center slightly raised, shoulders gently sloped)
+      const dx = (u - 0.5) * 2;
+      const crown = (1 - dx * dx) * 0.22;
+      // Realistic heavy-traffic wheel ruts at u ~ 0.27 and u ~ 0.73
+      const rutL = Math.exp(-Math.pow((u - 0.27) / 0.11, 2)) * 0.26;
+      const rutR = Math.exp(-Math.pow((u - 0.73) / 0.11, 2)) * 0.26;
+      // Longitudinal asphalt waviness + fine aggregate micro-height
+      const wave = Math.sin(v * Math.PI * 6) * Math.cos(u * Math.PI * 4) * 0.08;
+      const micro = (rand() - 0.5) * 0.10;
+      // Clamp cleanly so peak stays below lane decal height (y = 0.014)
+      const h = THREE.MathUtils.clamp(0.48 + crown - rutL - rutR + wave + micro, 0.08, 0.76);
+      const byte = Math.round(h * 255);
+      const idx = (y * size + x) * 4;
+      data[idx] = byte;
+      data[idx + 1] = byte;
+      data[idx + 2] = byte;
+      data[idx + 3] = 255;
+    }
+  }
+  const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.generateMipmaps = true;
+  tex.needsUpdate = true;
+  _sharedRoadDisplacementMap = tex;
+  return tex;
+}
 
 function normalizeTier(tier) {
   return tier === 'low' || tier === 'high' ? tier : 'medium';
@@ -1425,7 +1508,9 @@ function addRoadSurface(group, chunk, assets, res, rng, opts) {
   const roadVariant = isBridge ? 'bridge' : 'main';
   const sharedRoadTex = assets?.createRoadTexture?.(roadVariant) ?? null;
 
-  const roadGeo = res.trackGeo(new THREE.PlaneGeometry(ROAD_WIDTH, length, 1, 1));
+  const segX = tier === 'high' ? 24 : tier === 'medium' ? 16 : 1;
+  const segZ = tier === 'high' ? 48 : tier === 'medium' ? 32 : 1;
+  const roadGeo = res.trackGeo(new THREE.PlaneGeometry(ROAD_WIDTH, length, segX, segZ));
   roadGeo.rotateX(-Math.PI / 2);
 
   // Preserve shared texture object directly; adapt tiling via mesh UVs when length != 60m
@@ -1435,17 +1520,37 @@ function addRoadSurface(group, chunk, assets, res, rng, opts) {
     applyUVRepeat(roadGeo, 1, uvScaleY);
   }
 
-  const roadDetail = tier !== 'low' ? assets?.createSurfaceDetailMaps?.('asphalt') ?? null : null;
+  const realAsphalt = !isBridge ? assets?.getRealPBRSet?.('asphalt') ?? null : null;
+  const roadDetail = tier !== 'low' ? (realAsphalt ?? assets?.createSurfaceDetailMaps?.('asphalt') ?? null) : null;
+  const roadMap = realAsphalt?.map ?? sharedRoadTex;
+  const roadDispMap = tier !== 'low' && !isBridge ? getSharedRoadDisplacementMap() : null;
   const roadMat = res.trackMat(new THREE.MeshStandardMaterial({
-    ...(sharedRoadTex ? { map: sharedRoadTex } : {}),
+    ...(roadMap ? { map: roadMap } : {}),
+    ...(roadDispMap
+      ? {
+          displacementMap: roadDispMap,
+          displacementScale: 0.028,
+          displacementBias: -0.018,
+        }
+      : {}),
     ...(roadDetail
       ? {
           roughnessMap: roadDetail.roughnessMap,
-          bumpMap: roadDetail.bumpMap,
-          bumpScale: isBridge ? 0.024 : 0.030,
+          ...(roadDetail.normalMap
+            ? {
+                normalMap: roadDetail.normalMap,
+                normalScale: new THREE.Vector2(
+                  realAsphalt ? 1.15 : isBridge ? 0.66 : 0.82,
+                  realAsphalt ? 1.15 : isBridge ? 0.66 : 0.82,
+                ),
+              }
+            : {
+                bumpMap: roadDetail.bumpMap,
+                bumpScale: isBridge ? 0.024 : 0.030,
+              }),
         }
       : {}),
-    color: sharedRoadTex ? 0xffffff : (isBridge ? 0x837c72 : 0x746b60),
+    color: roadMap ? (realAsphalt ? 0xd8d3cc : 0xffffff) : (isBridge ? 0x837c72 : 0x4a4845),
     roughness: roadDetail ? 1.0 : (isBridge ? 0.86 : 0.92),
     metalness: isBridge ? 0.06 : 0.04,
   }));
@@ -1683,7 +1788,7 @@ function addRoadSurface(group, chunk, assets, res, rng, opts) {
  * carving clean openings for any tang gali shortcut or chauraha cross street.
  */
 function addCurbsAndFootpaths(group, res, rng, opts) {
-  const { length, leftGaps, rightGaps } = opts;
+  const { length, leftGaps, rightGaps, tier = 'medium' } = opts;
 
   const curbMat = res.trackMat(new THREE.MeshStandardMaterial({
     color: 0xffffff,
@@ -1733,11 +1838,70 @@ function addCurbsAndFootpaths(group, res, rng, opts) {
     group.add(curbInst);
   }
 
-  // Dusty paver footpaths on both sides merged into 1 draw with square real-meter UVs
-  const paverTex = buildFootpathPaverTexture(res, rng);
+  // GPU-instanced curb-edge grass/weed tufts (1 single draw call, skipped on low tier & shortcut gaps)
+  if (tier !== 'low') {
+    const tuftCount = tier === 'high' ? 36 : 20;
+    const tuftTex = getSharedGrassTuftTexture();
+    const p1 = new THREE.PlaneGeometry(0.46, 0.34);
+    p1.translate(0, 0.16, 0);
+    const p2 = p1.clone();
+    p2.rotateY(Math.PI * 0.5);
+    const tuftGeo = mergeGeometries([{ geo: p1 }, { geo: p2 }], res);
+    if (tuftGeo) {
+      const tuftMat = res.trackMat(new THREE.MeshStandardMaterial({
+        map: tuftTex,
+        alphaTest: 0.4,
+        side: THREE.DoubleSide,
+        roughness: 0.86,
+        metalness: 0.0,
+      }));
+      const tuftMatrices = [];
+      const tuftColors = [];
+      const tmpDummy = new THREE.Object3D();
+      const palette = [0xb9c47e, 0xa8b56b, 0xc9be79, 0x8ea15c];
+      for (let i = 0; i < tuftCount * 2 && tuftMatrices.length < tuftCount; i += 1) {
+        const s = i % 2 === 0 ? -1 : 1;
+        const z = -(2 + rng() * (length - 4));
+        const gaps = s === -1 ? leftGaps : rightGaps;
+        if (gaps.some(([a, b]) => z >= a - 0.8 && z <= b + 0.8)) continue;
+        const x = s * (ROAD_HALF_WIDTH + CURB_WIDTH + (rng() < 0.55 ? 0.08 : FOOTPATH_WIDTH - 0.12));
+        const sc = 0.65 + rng() * 0.85;
+        tmpDummy.position.set(x, CURB_HEIGHT - 0.01, z);
+        tmpDummy.rotation.set(0, rng() * Math.PI * 2, (rng() - 0.5) * 0.14);
+        tmpDummy.scale.set(sc, sc * (0.75 + rng() * 0.6), sc);
+        tmpDummy.updateMatrix();
+        tuftMatrices.push(tmpDummy.matrix.clone());
+        tuftColors.push(new THREE.Color(palette[Math.floor(rng() * palette.length)]));
+      }
+      if (tuftMatrices.length > 0) {
+        const tuftInst = new THREE.InstancedMesh(tuftGeo, tuftMat, tuftMatrices.length);
+        tuftInst.name = 'curb_grass_tufts';
+        tuftInst.castShadow = false;
+        tuftInst.receiveShadow = true;
+        for (let i = 0; i < tuftMatrices.length; i += 1) {
+          tuftInst.setMatrixAt(i, tuftMatrices[i]);
+          tuftInst.setColorAt(i, tuftColors[i]);
+        }
+        tuftInst.instanceMatrix.needsUpdate = true;
+        if (tuftInst.instanceColor) tuftInst.instanceColor.needsUpdate = true;
+        group.add(tuftInst);
+      }
+    }
+  }
+
+  // Dusty paver footpaths on both sides merged into 1 draw with real Polyhaven CC0 brick pavers when loaded
+  const realBrick = opts?.assets?.getRealPBRSet?.('brick') ?? null;
+  const paverTex = realBrick?.map ?? buildFootpathPaverTexture(res, rng);
   const paverMat = res.trackMat(new THREE.MeshStandardMaterial({
     map: paverTex,
-    roughness: 0.94,
+    ...(realBrick && tier !== 'low'
+      ? {
+          normalMap: realBrick.normalMap,
+          normalScale: new THREE.Vector2(0.95, 0.95),
+          roughnessMap: realBrick.roughnessMap,
+          roughness: 1.0,
+        }
+      : { roughness: 0.94 }),
     metalness: 0.02,
   }));
   const fpParts = [];
@@ -1834,7 +1998,7 @@ function addCurbsAndFootpaths(group, res, rng, opts) {
  * Batched into 5 draw calls total.
  */
 function addTangGaliShortcut(group, shortcut, chunk, assets, res, opts) {
-  const { length } = opts;
+  const { length, tier = 'medium' } = opts;
   const scSpan = resolveShortcutSpan(shortcut, chunk, length);
   const { side, width, zMin, zMax } = scSpan;
   const corridorLen = Math.max(4.0, zMax - zMin);
@@ -1876,10 +2040,18 @@ function addTangGaliShortcut(group, shortcut, chunk, assets, res, opts) {
       matrix: new THREE.Matrix4().makeTranslation(side * (ROAD_HALF_WIDTH - flareW * 0.4), 0.017, Math.max(-length + 1.0, zMin + flareLen * 0.48)),
     },
   ], res);
+  const realBrickGali = assets?.getRealPBRSet?.('brick') ?? null;
   const galiMat = res.trackMat(new THREE.MeshStandardMaterial({
-    map: galiTex,
+    map: realBrickGali?.map ?? galiTex,
+    ...(realBrickGali && tier !== 'low'
+      ? {
+          normalMap: realBrickGali.normalMap,
+          normalScale: new THREE.Vector2(1.05, 1.05),
+          roughnessMap: realBrickGali.roughnessMap,
+          roughness: 1.0,
+        }
+      : { roughness: 0.94 }),
     color: 0xffffff,
-    roughness: 0.94,
     metalness: 0.02,
   }));
   const galiFloor = new THREE.Mesh(galiFloorGeo, galiMat);
@@ -2141,7 +2313,7 @@ function addTangGaliShortcut(group, shortcut, chunk, assets, res, opts) {
  * concrete deck slab, walkways, piers (1 merged mesh), toothed expansion joints + steel guardrails
  * (1 merged mesh), and shimmering river water plane far below.
  */
-function addBridgeStructure(group, res, rng, opts) {
+function addBridgeStructure(group, res, rng, opts, assets = null) {
   const { length, castShadows, tier } = opts;
 
   const bridgeGroup = new THREE.Group();
@@ -2285,15 +2457,46 @@ function addBridgeStructure(group, res, rng, opts) {
   steelMesh.castShadow = castShadows;
   bridgeGroup.add(steelMesh);
 
-  // Shimmering Ganga river water plane far below
+  // Real planar mirror Reflector on high tier beneath semi-transparent rippling Ganga water
+  const usePlanarReflector = tier === 'high' && typeof document !== 'undefined';
+  if (usePlanarReflector) {
+    try {
+      const reflGeo = res.trackGeo(new THREE.PlaneGeometry(180, length + 4));
+      const reflector = new Reflector(reflGeo, {
+        clipBias: 0.005,
+        textureWidth: 512,
+        textureHeight: 256,
+        color: 0x6c8d98,
+      });
+      reflector.name = 'ganga_planar_reflector';
+      reflector.rotation.x = -Math.PI / 2;
+      reflector.position.set(0, BRIDGE_WATER_Y - 0.06, -length * 0.5);
+      res.trackMat(reflector.material);
+      bridgeGroup.add(reflector);
+    } catch {
+      // Fallback silently to standard water plane if Reflector fails in headless mock
+    }
+  }
+
+  // Shimmering Ganga river water plane far below (animated normalMap scroll on medium/high)
   const waterTex = buildRiverWaterTexture(res, rng);
+  const waterDetail = tier !== 'low' ? assets?.createSurfaceDetailMaps?.('water') ?? null : null;
   const waterGeo = res.trackGeo(new THREE.PlaneGeometry(180, length + 4));
   waterGeo.rotateX(-Math.PI / 2);
   const waterMat = res.trackMat(new THREE.MeshStandardMaterial({
     map: waterTex,
+    ...(waterDetail?.normalMap
+      ? {
+          normalMap: waterDetail.normalMap,
+          normalScale: new THREE.Vector2(0.58, 0.58),
+          roughnessMap: waterDetail.roughnessMap,
+        }
+      : {}),
     color: 0x3b7280,
-    roughness: tier === 'low' ? 0.35 : 0.14,
-    metalness: tier === 'low' ? 0.18 : 0.38,
+    roughness: tier === 'low' ? 0.35 : waterDetail?.roughnessMap ? 1.0 : 0.14,
+    metalness: tier === 'low' ? 0.18 : 0.44,
+    envMapIntensity: tier === 'low' ? 0.6 : 1.28,
+    ...(usePlanarReflector ? { transparent: true, opacity: 0.72 } : {}),
   }));
   const water = new THREE.Mesh(waterGeo, waterMat);
   water.name = 'ganga_river_water';
@@ -2301,6 +2504,10 @@ function addBridgeStructure(group, res, rng, opts) {
   water.receiveShadow = true;
   water.castShadow = false;
   bridgeGroup.add(water);
+  if (tier !== 'low') {
+    if (!group.userData.animatedWaterMats) group.userData.animatedWaterMats = [];
+    group.userData.animatedWaterMats.push(waterMat);
+  }
 
   // Subtle misty golden horizon reflection sheen strip on medium/high
   if (tier !== 'low') {
@@ -2615,7 +2822,7 @@ function addDepotOrDropGate(group, isDrop, assets, res, opts) {
  * Adds jagged dark sunken-illusion potholes with dusty crumbling rim lips and
  * tiny reflective rainwater puddle glints (batched into 2 InstancedMeshes, castShadow = false).
  */
-function addPotholes(group, potholes, chunk, res, rng, length) {
+function addPotholes(group, potholes, chunk, res, rng, length, assets = null, tier = 'medium') {
   if (!Array.isArray(potholes) || potholes.length === 0) return;
 
   const valid = [];
@@ -2661,15 +2868,45 @@ function addPotholes(group, potholes, chunk, res, rng, length) {
   potInst.receiveShadow = true;
   potInst.castShadow = false;
 
+  const wetRimGeo = res.trackGeo(new THREE.CircleGeometry(0.46, 12));
+  wetRimGeo.rotateX(-Math.PI / 2);
+  const wetRimMat = res.trackMat(new THREE.MeshStandardMaterial({
+    color: 0x1b1d20,
+    roughness: 0.32,
+    metalness: 0.08,
+    transparent: true,
+    opacity: 0.42,
+    depthWrite: false,
+  }));
+  const wetRimInst = new THREE.InstancedMesh(wetRimGeo, wetRimMat, valid.length);
+  wetRimInst.name = 'pothole_wet_rims';
+  wetRimInst.receiveShadow = true;
+  wetRimInst.castShadow = false;
+
   const pudGeo = res.trackGeo(new THREE.CircleGeometry(0.36, 12));
   pudGeo.rotateX(-Math.PI / 2);
-  const puddleMat = res.trackMat(new THREE.MeshStandardMaterial({
-    color: 0x2a3b48,
-    roughness: 0.08,
-    metalness: 0.48,
+  const puddleWaterDetail = tier !== 'low' ? assets?.createSurfaceDetailMaps?.('water') ?? null : null;
+  const puddleMat = res.trackMat(new THREE.MeshPhysicalMaterial({
+    color: 0x20323f,
+    ...(puddleWaterDetail?.normalMap
+      ? {
+          normalMap: puddleWaterDetail.normalMap,
+          normalScale: new THREE.Vector2(0.22, 0.22),
+        }
+      : {}),
+    roughness: 0.05,
+    metalness: 0.55,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.04,
+    reflectivity: 1.0,
+    envMapIntensity: 1.65,
     transparent: true,
-    opacity: 0.78,
+    opacity: 0.82,
   }));
+  if (tier !== 'low' && puddleWaterDetail?.normalMap) {
+    if (!group.userData.animatedWaterMats) group.userData.animatedWaterMats = [];
+    group.userData.animatedWaterMats.push(puddleMat);
+  }
   const pudInst = new THREE.InstancedMesh(pudGeo, puddleMat, valid.length);
   pudInst.name = 'pothole_puddles';
   pudInst.receiveShadow = true;
@@ -2683,6 +2920,12 @@ function addPotholes(group, potholes, chunk, res, rng, length) {
     dummy.updateMatrix();
     potInst.setMatrixAt(i, dummy.matrix);
 
+    dummy.position.set(p.x + p.puddleDx, 0.028, p.z + p.puddleDz);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(p.radius * 1.18, 1, p.radius * 0.82);
+    dummy.updateMatrix();
+    wetRimInst.setMatrixAt(i, dummy.matrix);
+
     dummy.position.set(p.x + p.puddleDx, 0.03, p.z + p.puddleDz);
     dummy.rotation.set(0, 0, 0);
     dummy.scale.set(p.radius * 1.12, 1, p.radius * 0.76);
@@ -2690,8 +2933,9 @@ function addPotholes(group, potholes, chunk, res, rng, length) {
     pudInst.setMatrixAt(i, dummy.matrix);
   });
   potInst.instanceMatrix.needsUpdate = true;
+  wetRimInst.instanceMatrix.needsUpdate = true;
   pudInst.instanceMatrix.needsUpdate = true;
-  group.add(potInst, pudInst);
+  group.add(potInst, wetRimInst, pudInst);
 }
 
 /**
@@ -2848,7 +3092,7 @@ function collectShadeTreeData(rng, opts) {
   ));
 
   // Distribute lush broad overlapping neem/peepal cluster cards into 2-3 InstancedMesh shade buckets (0 extra draws)
-  const cardsPerTree = tier === 'high' ? 52 : tier === 'medium' ? 36 : 28;
+  const cardsPerTree = tier === 'high' ? 64 : tier === 'medium' ? 44 : 28;
   const dummy = new THREE.Object3D();
   // CRITICAL: apply Y after X ('YXZ') so horizontal/dome rx pitch is preserved at ALL yaw angles
   // (default 'XYZ' leaves cards with ry near ±PI/2 standing straight up like vertical knife blades!).
@@ -2879,21 +3123,27 @@ function collectShadeTreeData(rng, opts) {
       bucketIdx = 1; // lush mid olive volume
     }
 
-    const cardScale = (tier === 'low' ? 3.2 : 2.35) + rng() * (tier === 'low' ? 0.85 : 1.0);
+    const cardScale = (tier === 'low' ? 2.35 : 2.15) + rng() * (tier === 'low' ? 0.7 : 0.85);
     dummy.position.set(px, py, pz);
-    // Heavily favor horizontal/cupped umbrella dome cards (70%) + softly sloped shoulder cards (30%),
-    // eliminating near-vertical palm-fan knife blades across all tiers.
-    if (c % 10 < 7) {
+    // Natural volumetric neem dome: mix gently cupped top clusters with steeper side boughs
+    // so canopies read lush and rounded from street eye-level instead of flat horizontal slabs.
+    if (c % 10 < 4) {
       dummy.rotation.set(
-        -Math.PI * 0.5 + (rng() - 0.5) * 0.84,
+        -Math.PI * 0.5 + (rng() - 0.5) * 0.95,
         rng() * Math.PI * 2,
-        (rng() - 0.5) * 0.36,
+        (rng() - 0.5) * 0.55,
+      );
+    } else if (c % 10 < 8) {
+      dummy.rotation.set(
+        -0.78 + (rng() - 0.5) * 0.58,
+        rng() * Math.PI * 2,
+        (rng() - 0.5) * 0.48,
       );
     } else {
       dummy.rotation.set(
-        -0.68 + (rng() - 0.5) * 0.44, // [-0.90, -0.46], strictly within -0.55 +/- 0.35
+        -0.36 + (rng() - 0.5) * 0.42,
         rng() * Math.PI * 2,
-        (rng() - 0.5) * 0.36,
+        (rng() - 0.5) * 0.44,
       );
     }
     // Gently wider horizontally for broad shady neem canopy silhouettes
@@ -3007,21 +3257,59 @@ function addShadeTrees(group, res, rng, opts) {
     const matrices = leafBuckets[i];
     if (matrices.length === 0) continue;
     const palette = NEEM_LEAF_PALETTES[i];
+    const leafTex = leafTextures[i];
+    if (leafTex) {
+      leafTex.anisotropy = tier === 'high' ? 8 : 4;
+      leafTex.needsUpdate = true;
+    }
     const leafMat = res.trackMat(new THREE.MeshStandardMaterial({
-      map: leafTextures[i],
-      alphaTest: 0.42,
+      map: leafTex,
+      alphaTest: 0.45,
+      alphaToCoverage: tier === 'high',
       side: THREE.DoubleSide,
-      roughness: 0.84,
+      roughness: 0.72,
       metalness: 0.0,
+      envMapIntensity: 0.65,
     }));
+    // Lightweight backlit foliage Subsurface Scattering (SSS) on medium/high tiers
+    if (tier !== 'low') {
+      leafMat.onBeforeCompile = (shader) => {
+        shader.fragmentShader = shader.fragmentShader.replace(
+          '#include <opaque_fragment>',
+          /* glsl */ `
+          {
+            // Backlit golden sunlight passing through thin neem/peepal leaves (linear HDR space)
+            vec3 sssSunDir = normalize(vec3(-0.74, 0.44, -0.50));
+            vec3 sssViewDir = normalize(vViewPosition);
+            vec3 sssViewSun = normalize((viewMatrix * vec4(sssSunDir, 0.0)).xyz);
+            float sssWrap = pow(clamp(dot(sssViewDir, -sssViewSun), 0.0, 1.0), 3.0);
+            float sssEdge = 0.28 + 0.72 * abs(normal.y);
+            outgoingLight += diffuseColor.rgb * vec3(1.25, 1.12, 0.46) * sssWrap * sssEdge * 0.48;
+          }
+          #include <opaque_fragment>
+          `,
+        );
+      };
+      leafMat.customProgramCacheKey = () => `neem_sss_v2_${tier}`;
+    }
     const inst = new THREE.InstancedMesh(cardGeo, leafMat, matrices.length);
     inst.name = `neem_canopy_${palette.name}`;
     inst.castShadow = castShadows;
     inst.receiveShadow = tier !== 'low';
+    const tmpCol = new THREE.Color();
     for (let m = 0; m < matrices.length; m += 1) {
       inst.setMatrixAt(m, matrices[m]);
+      // Subtle per-cluster hue/value shift so foliage breaks repetition naturally
+      const jitter = (rng() - 0.5) * 0.16;
+      tmpCol.setRGB(
+        THREE.MathUtils.clamp(1.0 + jitter * 0.9, 0.84, 1.14),
+        THREE.MathUtils.clamp(1.0 + jitter, 0.86, 1.16),
+        THREE.MathUtils.clamp(0.96 - jitter * 0.4, 0.80, 1.08),
+      );
+      inst.setColorAt(m, tmpCol);
     }
     inst.instanceMatrix.needsUpdate = true;
+    if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
     group.add(inst);
   }
 }
@@ -3100,9 +3388,9 @@ export function createRoadSegment(chunk = {}, assets = {}, tier = 'medium') {
 
   // 2. Curbs & footpaths OR Ganga Barrage bridge structure
   if (isBridge) {
-    addBridgeStructure(group, res, rng, opts);
+    addBridgeStructure(group, res, rng, opts, assets);
   } else {
-    addCurbsAndFootpaths(group, res, rng, { ...opts, leftGaps, rightGaps });
+    addCurbsAndFootpaths(group, res, rng, { ...opts, leftGaps, rightGaps, assets });
   }
 
   // 3. Tang gali shortcut branch (full carved brick/cobble corridor, curb ramps, Hindi arrow board, chevrons)
@@ -3118,7 +3406,7 @@ export function createRoadSegment(chunk = {}, assets = {}, tier = 'medium') {
   }
 
   // 5. Potholes with jagged dusty rim lip & reflective rainwater puddle glint
-  addPotholes(group, chunk?.potholes ?? [], chunk, res, rng, length);
+  addPotholes(group, chunk?.potholes ?? [], chunk, res, rng, length, assets, tier);
 
   // 6. Curved half-cylinder speed breakers with diagonal yellow/white zebra stripes
   addSpeedBreakers(group, chunk?.speedBreakers ?? [], chunk, res, rng, length);

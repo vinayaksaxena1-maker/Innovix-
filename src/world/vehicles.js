@@ -124,7 +124,20 @@ function setShadow(mesh, cast = true, receive = true) {
 }
 
 function stdMat(tracker, params) {
-  return tracker.mat(new THREE.MeshStandardMaterial(params));
+  let finalParams = params;
+  if (params && params.envMapIntensity === undefined) {
+    const rough = params.roughness ?? 0.5;
+    const metal = params.metalness ?? 0.0;
+    const envMapIntensity = metal >= 0.6 || rough <= 0.25
+      ? 1.25
+      : rough <= 0.55
+        ? 1.05
+        : rough > 0.72
+          ? 0.55
+          : 0.85;
+    finalParams = { ...params, envMapIntensity };
+  }
+  return tracker.mat(new THREE.MeshStandardMaterial(finalParams));
 }
 
 function boxMesh(tracker, w, h, d, mat, x = 0, y = 0, z = 0, cast = true, receive = true) {

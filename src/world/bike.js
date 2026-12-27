@@ -911,37 +911,41 @@ export function createBike(spec = {}, assets = null) {
   const paintBodyMat = trackMat(
     new THREE.MeshPhysicalMaterial({
       color: profile.tankColor,
-      roughness: 0.22,
-      metalness: 0.42,
-      clearcoat: 0.92,
-      clearcoatRoughness: 0.12,
+      roughness: 0.20,
+      metalness: 0.44,
+      clearcoat: 0.94,
+      clearcoatRoughness: 0.10,
+      envMapIntensity: 1.22,
     }),
   );
   const tankDecalMat = trackMat(
     new THREE.MeshPhysicalMaterial({
       map: tankTex,
-      roughness: 0.24,
-      metalness: 0.38,
-      clearcoat: 0.90,
-      clearcoatRoughness: 0.14,
+      roughness: 0.22,
+      metalness: 0.40,
+      clearcoat: 0.92,
+      clearcoatRoughness: 0.12,
+      envMapIntensity: 1.22,
     }),
   );
   const fenderMat = trackMat(
     new THREE.MeshPhysicalMaterial({
       color: profile.fenderColor,
-      roughness: 0.26,
-      metalness: 0.38,
-      clearcoat: 0.85,
-      clearcoatRoughness: 0.16,
+      roughness: 0.24,
+      metalness: 0.40,
+      clearcoat: 0.88,
+      clearcoatRoughness: 0.14,
+      envMapIntensity: 1.16,
     }),
   );
   const sidePanelMat = trackMat(
     new THREE.MeshPhysicalMaterial({
       color: profile.sidePanelColor,
-      roughness: 0.30,
-      metalness: 0.32,
-      clearcoat: 0.72,
-      clearcoatRoughness: 0.2,
+      roughness: 0.28,
+      metalness: 0.34,
+      clearcoat: 0.76,
+      clearcoatRoughness: 0.18,
+      envMapIntensity: 1.12,
     }),
   );
   const stripeMat = trackMat(
@@ -2334,6 +2338,36 @@ export function createBike(spec = {}, assets = null) {
     mergeAcrossShadows: true,
   });
 
+  // Grounded soft contact shadow blob (stays flat on road outside leanPivot)
+  const contactShadowTex = trackTex(
+    createSoftRadialTexture([
+      [0, 'rgba(12,10,8,0.68)'],
+      [0.45, 'rgba(16,13,10,0.42)'],
+      [0.78, 'rgba(20,16,12,0.14)'],
+      [1, 'rgba(20,16,12,0.0)'],
+    ]),
+  );
+  const contactShadowMat = trackMat(
+    new THREE.MeshBasicMaterial({
+      map: contactShadowTex,
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    }),
+  );
+  const contactShadowGeo = trackGeo(new THREE.PlaneGeometry(1.18, 2.38));
+  contactShadowGeo.rotateX(-Math.PI / 2);
+  const contactShadow = new THREE.Mesh(contactShadowGeo, contactShadowMat);
+  contactShadow.name = 'bike_contact_shadow';
+  contactShadow.position.set(0, 0.012, 0.02);
+  contactShadow.renderOrder = 1;
+  contactShadow.castShadow = false;
+  contactShadow.receiveShadow = false;
+  group.add(contactShadow);
+
   // -------------------------------------------------------------------------
   // Runtime Animation State
   // -------------------------------------------------------------------------
@@ -2465,6 +2499,8 @@ export function createBike(spec = {}, assets = null) {
       currentLean += (targetLean - currentLean) * leanAlpha;
       leanPivot.rotation.z = currentLean;
     }
+    contactShadow.position.x = -currentLean * 0.16;
+    contactShadowMat.opacity = grounded ? 0.72 : 0.36;
 
     // 4. Suspension spring-damper bump bobbing + airborne droop + engine micro-vib
     if (typeof state.bump === 'number' && state.bump > 0) {
