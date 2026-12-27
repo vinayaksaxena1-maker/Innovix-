@@ -113,9 +113,9 @@ function planSide(chunk, side, rand) {
 
 /**
  * Buildings and street furniture of a chunk, in chunk space (z runs from 0 to -60).
- * tier only changes how many trees and lamps there are.
+ * tier only changes how many trees and lamps there are. clear: { side, from, to } stretches of footpath kept free of both.
  */
-export function createKitStreet(kit, chunk, tier) {
+export function createKitStreet(kit, chunk, tier, clear = []) {
   const rand = seeded(chunk.index * 7919 + 71);
   const group = new THREE.Group();
   group.name = `kanpur_street_${chunk.index}`;
@@ -161,7 +161,7 @@ export function createKitStreet(kit, chunk, tier) {
   for (const side of [-1, 1]) {
     const yaw = (-side * Math.PI) / 2;
     const x = side * FRONT_X;
-    const blocked = []; // [from, to] of the footpath that trees and lamps stay out of
+    const blocked = clear.filter((c) => c.side === side).map((c) => [c.from, c.to]); // [from, to] of the footpath that trees and lamps stay out of
     let z = 0;
     for (const [kind, width] of planSide(chunk, side, rand)) {
       const mid = z - width / 2;

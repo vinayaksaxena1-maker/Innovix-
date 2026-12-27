@@ -12,11 +12,12 @@ const BASE = './models/kanpur/';
 const FILES = [
   'animal_gaay', 'animal_kutta',
   'npc_gupta', 'npc_man_kurta', 'npc_man_shirt', 'npc_woman_salwar', 'npc_woman_saree',
+  'npc_traffic_cop', 'npc_tiwari_ride',
   'bld_house', 'bld_shop_1f', 'bld_shop_2f', 'bld_shop_3f',
   'kit_gali', 'kit_road', 'kit_shop_fronts', 'map_depot', 'map_chauraha', 'lm_green_park',
   'prop_barricade', 'prop_chai_cart', 'prop_coin', 'prop_cone', 'prop_crate',
   'prop_lamp', 'prop_sabzi_thela', 'prop_tree_a', 'prop_tree_b',
-  'veh_auto', 'veh_erickshaw',
+  'veh_auto', 'veh_erickshaw', 'veh_police_bike', 'veh_police_jeep',
 ];
 
 /** Seats, body and roof colours of the e-rickshaw, painted into the palette cells kept free for tinting. */
@@ -130,7 +131,7 @@ async function build() {
       if (!lookCache.has(key)) {
         const mat = base.clone();
         lookCache.set(key, mat);
-        loadTex(`${key}.jpg`).then(
+        loadTex(`${key}.webp`).then(
           (tex) => {
             mat.map = tex;
           },

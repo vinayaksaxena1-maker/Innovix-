@@ -16,6 +16,9 @@ export function setViewer(position, distance) {
   nearDistance = distance;
 }
 
+/** Metres between the camera and a figure or vehicle, along the ground. */
+export const viewerDistance = (group) => Math.hypot(group.position.x - eye.x, group.position.z - eye.z);
+
 const restCache = new Map(); // model name -> bone name -> rest pose and model axes in the parent's frame
 
 function restPose(name, root) {
@@ -34,7 +37,7 @@ function restPose(name, root) {
   return rest;
 }
 
-function createFigure(kit, name, look, height) {
+export function createFigure(kit, name, look, height) {
   const rest = restPose(name, kit.models.get(name));
   const model = cloneRig(kit.models.get(name));
   const bones = {};
@@ -43,7 +46,7 @@ function createFigure(kit, name, look, height) {
     if (o.isBone) bones[o.name] = o;
     if (!o.isSkinnedMesh) return;
     level[o.name] = o;
-    o.material = kit.lookMaterial(name, look);
+    if (look) o.material = kit.lookMaterial(name, look);
     // Fixed bounds: working them out from the skin costs a pass over every vertex
     o.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, height * 0.5, 0), height * 0.95);
   });
@@ -62,7 +65,7 @@ function createFigure(kit, name, look, height) {
       if (x) b.quaternion.premultiply(turn.setFromAxisAngle(axes[0], x * DEG));
     },
     pickDetail(group) {
-      const near = Math.hypot(group.position.x - eye.x, group.position.z - eye.z) < nearDistance;
+      const near = viewerDistance(group) < nearDistance;
       level.near.visible = near;
       level.far.visible = !near;
     },
@@ -81,6 +84,7 @@ const PEOPLE = {
   vendor: { model: 'npc_man_kurta', looks: 4, stride: 18, height: 1.75 },
   saree: { model: 'npc_woman_saree', looks: 4, stride: 10, height: 1.61 },
   salwar: { model: 'npc_woman_salwar', looks: 4, stride: 17, height: 1.61 },
+  cop: { model: 'npc_traffic_cop', looks: 1, stride: 0, height: 1.83 }, // right palm held up
 };
 
 /** walk: metres to go up and down the footpath either side of the start; 0 stands still. */
@@ -107,6 +111,7 @@ export function createPerson(kit, variant, { look = 0, x = 0, y = 0.22, z = 0, y
       const breath = Math.sin(t * 1.7);
       fig.pose('spine_02', breath * 0.7, Math.sin(t * 0.4) * 3);
       fig.pose('Head', breath * -0.6 + 2, Math.sin(t * 0.55) * 22);
+      if (variant === 'cop') fig.pose('lowerarm_r', 0, 0, Math.sin(t * 2.4) * 8);
       if (spec.stride) {
         fig.pose('upperarm_l', breath * 1.2);
         fig.pose('upperarm_r', -breath * 1.2);
@@ -215,18 +220,18 @@ const VEHICLES = {
   erickshaw: { model: 'veh_erickshaw', bounds: { width: 1.34, height: 2.02, length: 2.86 }, wheel: 0.26 },
 };
 
-const FAR_VEHICLE = 30; // metres
-const farVehicles = new Map(); // type -> the whole vehicle as one light mesh
+export const FAR_VEHICLE = 30; // metres
+const farVehicles = new Map(); // model name -> the whole vehicle as one light mesh per material
 
-function farVehicle(kit, type) {
-  if (!farVehicles.has(type)) {
+export function farVehicle(kit, name) {
+  if (!farVehicles.has(name)) {
     const batch = createStreetBatch(kit);
     const holder = new THREE.Group();
-    batch.add(VEHICLES[type].model, new THREE.Matrix4());
+    batch.add(name, new THREE.Matrix4());
     batch.flush(holder, { castShadow: false, lite: true });
-    farVehicles.set(type, holder.children[0]);
+    farVehicles.set(name, holder);
   }
-  return farVehicles.get(type).clone();
+  return farVehicles.get(name).clone();
 }
 
 export function createKitVehicle(kit, type, paint = 0) {
@@ -236,8 +241,7 @@ export function createKitVehicle(kit, type, paint = 0) {
   const model = kit.models.get(spec.model).clone(true);
   model.rotation.y = Math.PI; // built facing +Z; vehicles drive towards -Z
   const chassis = new THREE.Group();
-  const far = farVehicle(kit, type);
-  far.matrixAutoUpdate = true;
+  const far = farVehicle(kit, spec.model);
   far.rotation.y = Math.PI;
   far.visible = false;
   chassis.add(model, far);
@@ -257,7 +261,7 @@ export function createKitVehicle(kit, type, paint = 0) {
     group,
     update(dt = 0, { speed = 0 } = {}) {
       const step = Math.min(Math.max(dt || 0, 0), 0.1);
-      far.visible = Math.hypot(group.position.x - eye.x, group.position.z - eye.z) > FAR_VEHICLE;
+      far.visible = viewerDistance(group) > FAR_VEHICLE;
       model.visible = !far.visible;
       const pace = Math.min(1.35, Math.max(0.15, Math.abs(speed) / 12));
       for (const w of wheels) w.rotation.x += (speed * step) / spec.wheel;

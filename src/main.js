@@ -44,6 +44,7 @@ import { createEntity } from './world/people.js';
 import { createRouteLandmark } from './world/landmarks.js';
 import { getKanpurKit, loadKanpurKit } from './world/kanpur/library.js';
 import { createAnimal, createKitVehicle, createPerson, setViewer } from './world/kanpur/movers.js';
+import { createParkedJeep, createPursuitBike, policePosts } from './world/kanpur/police.js';
 import { createKitProp, createKitStreet } from './world/kanpur/street.js';
 
 import { createGameplaySystem, getPursuitSlot } from './systems/gameplay.js';
@@ -2059,11 +2060,9 @@ async function bootstrap() {
   }
 
   function spawnPoliceBike(index, zPos, xPos) {
-    const vehicle = createVehicle(
-      'police',
-      { tier: qualityTier, x: xPos, z: zPos },
-      assets,
-    );
+    const vehicle = modelKit
+      ? createPursuitBike(modelKit)
+      : createVehicle('police', { tier: qualityTier, x: xPos, z: zPos }, assets);
     vehicle.group.position.set(xPos, 0, zPos);
     vehicle.group.rotation.y = 0; // faces -Z chasing player
     vehicle.setSirenActive?.(false);
@@ -2142,6 +2141,7 @@ async function bootstrap() {
 
     // 1. Road segments & buildings per chunk
     const rng = createSeededRng(lvl.routeSeed + 71);
+    const posts = modelKit ? policePosts(activeLayout) : [];
     for (const chunk of activeLayout.chunks) {
       const cGroup = new THREE.Group();
       cGroup.position.set(0, 0, chunk.zStart);
@@ -2164,7 +2164,10 @@ async function bootstrap() {
       }
 
       if (modelKit) {
-        street = createKitStreet(modelKit, chunk, qualityTier);
+        const clear = posts
+          .filter((p) => p.chunkIndex === chunk.index)
+          .map((p) => ({ side: p.side, from: p.z - chunk.zStart - 11, to: p.z - chunk.zStart + 3 }));
+        street = createKitStreet(modelKit, chunk, qualityTier, clear);
         cGroup.add(street.group);
         disposables.push(street);
       }
@@ -2419,7 +2422,7 @@ async function bootstrap() {
       pedIdx += 1;
     }
 
-    if (modelKit) addKitPeople();
+    if (modelKit) addKitPeople(posts);
 
     // 7b. Ambient Kanpur Sightline Life (non-duplicating, clear center lane)
     // Populates the opening bazaar & main-road views so L1 feels genuinely alive
@@ -2595,8 +2598,8 @@ async function bootstrap() {
     updateChunkCulling(bikeState.z);
   }
 
-  /** Gupta ji at his tea cart by the start, then people walking and standing along both footpaths. */
-  function addKitPeople() {
+  /** Gupta ji at his tea cart by the start, a constable and jeep at each police post, then people along both footpaths. */
+  function addKitPeople(posts) {
     const place = (variant, opts) => {
       const ped = createPerson(modelKit, variant, opts);
       worldGroup.add(ped.group);
@@ -2609,6 +2612,15 @@ async function bootstrap() {
     worldGroup.add(cart.group);
     place('gupta', { x: 8.75, z: -18.7, yaw: -Math.PI * 0.4 });
 
+    for (const { side, z } of posts) {
+      place('cop', { x: side * 8.05, z: z + 1.5, yaw: side * -0.35 });
+      const jeep = createParkedJeep(modelKit);
+      jeep.group.position.set(side * 9.05, 0.22, z - 6);
+      worldGroup.add(jeep.group);
+      pedestrianRecords.push({ entity: jeep, z: z - 6 });
+      staticDecorHandles.push(jeep);
+    }
+
     const cast = ['casual', 'saree', 'kurta', 'salwar'];
     const perSide = qualityTier === 'high' ? 3 : qualityTier === 'medium' ? 2 : 1;
     let n = 0;
@@ -2620,7 +2632,8 @@ async function bootstrap() {
           const inGali = chunk.shortcutSide === side;
           const byStall = chunk.index % 3 === 1 && Math.abs(z - chunk.zStart + 30) < 9;
           const byCart = chunk.index === 0 && side > 0 && z > -30;
-          if (inGali || byCart) continue;
+          const byPost = posts.some((p) => p.side === side && Math.abs(z - p.z + 4) < 16);
+          if (inGali || byCart || byPost) continue;
           const walks = n % 3 !== 0 && !byStall && chunk.type !== 'chauraha_busy';
           place(cast[(n + (side > 0 ? 1 : 0)) % 4], {
             x: side * (walks ? 9.15 : 9.35),

@@ -1,5 +1,8 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { getLevelById } from '../../src/core/levels.js';
+import { generateLevelLayout } from '../../src/core/map_gen.js';
+import { policePosts } from '../../src/world/kanpur/police.js';
 
 const DIR = new URL('../../public/models/kanpur/', import.meta.url);
 const SRC = new URL('../../src/world/kanpur/', import.meta.url);
@@ -21,7 +24,7 @@ describe('Kanpur model kit', () => {
     expect(names.length).toBeGreaterThan(25);
     for (const name of names) expect(existsSync(file(`${name}.glb`)), name).toBe(true);
     for (const name of [...PEOPLE.slice(1), ...ANIMALS]) {
-      for (const look of [1, 2, 3]) expect(existsSync(file(`tex/${name}_${look}.jpg`)), `${name}_${look}`).toBe(true);
+      for (const look of [1, 2, 3]) expect(existsSync(file(`tex/${name}_${look}.webp`)), `${name}_${look}`).toBe(true);
     }
   });
 
@@ -32,6 +35,21 @@ describe('Kanpur model kit', () => {
     expect(nodes('npc_bablu')).toEqual(expect.arrayContaining(human.filter((b) => !/^(calf|foot|thigh|spine_02)/.test(b))));
     const legs = ['fl', 'fr', 'bl', 'br'].flatMap((l) => [`up_${l}`, `lo_${l}`]);
     for (const name of ANIMALS) expect(nodes(name)).toEqual(expect.arrayContaining([...legs, 'neck', 'head', 'tail_1', 'tail_2', 'near', 'far']));
+  });
+
+  it('has the police parts the game moves', () => {
+    expect(nodes('veh_police_bike')).toEqual(expect.arrayContaining(['motorcycle_wheel_front', 'motorcycle_wheel_rear', 'siren_red', 'siren_blue', 'siren_top']));
+    expect(nodes('veh_police_jeep')).toEqual(expect.arrayContaining(['siren_red', 'siren_blue']));
+    expect(nodes('npc_tiwari_ride')).toEqual(expect.arrayContaining(['spine_02', 'Head', 'near', 'far']));
+    expect(nodes('npc_traffic_cop')).toEqual(expect.arrayContaining(['spine_02', 'Head', 'lowerarm_r', 'near', 'far']));
+  });
+
+  it('puts the Level 1 police post on the footpath beside the barricade', () => {
+    const layout = generateLevelLayout(getLevelById(1));
+    const posts = policePosts(layout);
+    expect(posts).toHaveLength(1);
+    const bar = layout.obstacles.find((o) => o.type === 'barricade');
+    expect(posts[0]).toEqual({ chunkIndex: 7, side: Math.sign(bar.x), z: bar.z });
   });
 
   it('has a shop interior for every shop board', () => {
