@@ -132,7 +132,7 @@ export const LEVELS = Object.freeze([
     routeSeed: 104729,
     pickupLabel: 'Gupta Chai',
     dropLabel: 'Green Park Gate',
-    streetProfile: { id: 'mall_road', facadeStyles: ['cream', 'mustard', 'rose', 'mint'], shopThemeIds: ['chai_stall', 'sweets', 'kapda', 'electronics', 'paan'] },
+    streetProfile: { id: 'mall_road', modelKit: true, facadeStyles: ['cream', 'mustard', 'rose', 'mint'], shopThemeIds: ['chai_stall', 'sweets', 'kapda', 'electronics', 'paan'] },
     mood: {
       id: 'morning_golden',
       label: 'Blazing golden morning',

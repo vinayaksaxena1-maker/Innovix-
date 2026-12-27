@@ -367,7 +367,7 @@ function groundVisualRoot(rootGroup, visualRoot) {
   }
 }
 
-function computeOrientedBounds(localW, localH, localL, rotY) {
+export function computeOrientedBounds(localW, localH, localL, rotY) {
   const c = Math.abs(Math.cos(rotY));
   const s = Math.abs(Math.sin(rotY));
   return {
@@ -588,7 +588,7 @@ function createDustPuffs(tracker, count = 4) {
 // Horn-reactive quadruped state machine (shared by gaay & kutta)
 // ---------------------------------------------------------------------------
 
-function createAnimalStateMachine(rootGroup, def, cfg) {
+export function createAnimalStateMachine(rootGroup, def, cfg) {
   const initialState = def.initialState === 'CROSSING' ? 'CROSSING' : 'IDLE';
   const defaultFacing =
     Number.isFinite(def.rotationY)

@@ -42,6 +42,9 @@ import { createProp } from './world/props.js';
 import { createVehicle } from './world/vehicles.js';
 import { createEntity } from './world/people.js';
 import { createRouteLandmark } from './world/landmarks.js';
+import { getKanpurKit, loadKanpurKit } from './world/kanpur/library.js';
+import { createAnimal, createKitVehicle, createPerson, setViewer } from './world/kanpur/movers.js';
+import { createKitProp, createKitStreet } from './world/kanpur/street.js';
 
 import { createGameplaySystem, getPursuitSlot } from './systems/gameplay.js';
 import { createAudioSystem } from './systems/audio.js';
@@ -72,6 +75,8 @@ const QUALITY_TIERS = Object.freeze({
     cullAhead: 115,
     cullBehind: 25,
     pedestrianStride: 3,
+    kitDetailM: 5,
+    kitStreetM: 10,
     maxTraffic: 10,
   }),
   medium: Object.freeze({
@@ -86,6 +91,8 @@ const QUALITY_TIERS = Object.freeze({
     cullAhead: 102,
     cullBehind: 20,
     pedestrianStride: 3,
+    kitDetailM: 11,
+    kitStreetM: 25,
     maxTraffic: 14,
   }),
   high: Object.freeze({
@@ -100,6 +107,8 @@ const QUALITY_TIERS = Object.freeze({
     cullAhead: 210,
     cullBehind: 45,
     pedestrianStride: 1,
+    kitDetailM: 18,
+    kitStreetM: 70,
     maxTraffic: 28,
   }),
 });
@@ -1335,6 +1344,7 @@ async function bootstrap() {
   const queryInput = params.get('input');
   const queryLevel = params.get('level');
   const isCapture = params.has('capture');
+  const kitAllowed = params.get('kit') !== '0'; // ?kit=0 shows the built-in shapes, to compare speed
 
   const canvas = document.getElementById('game-canvas');
   const hudRoot = document.getElementById('hud-root');
@@ -1350,6 +1360,13 @@ async function bootstrap() {
     Promise.race([
       savePromise.then((s) => assets.loadGLB(getBikeModelUrl(s.selectedBike))),
       new Promise((resolve) => setTimeout(resolve, 5000)),
+    ]),
+    Promise.race([
+      savePromise.then((s) => {
+        const first = getLevelById(queryLevel ? Number(queryLevel) : s.selectedLevel) ?? LEVELS[0];
+        return kitAllowed && first.streetProfile?.modelKit ? loadKanpurKit() : null;
+      }),
+      new Promise((resolve) => setTimeout(resolve, 8000)),
     ]),
     assets.preloadFonts(),
     assets.preloadPBRTextures(),
@@ -1627,6 +1644,7 @@ async function bootstrap() {
   let animalRecords = []; // { id, type, entity, handle, baseY }
   let pedestrianRecords = []; // { entity, z }
   let staticDecorHandles = []; // { dispose }
+  let modelKit = null; // Blender models of the level on screen; null = built-in shapes
   let activeLayout = null;
   let activeLevel = getLevelById(currentLevelId) || LEVELS[0];
   let materialCache = assets.createMaterialCache(qualityTier);
@@ -2035,6 +2053,7 @@ async function bootstrap() {
       potholes,
       speedBreakers,
       facadeStyles: facadeStyles.length > 0 ? facadeStyles : undefined,
+      modelKit: Boolean(modelKit),
       mood: activeLevel.mood?.id,
     };
   }
@@ -2072,12 +2091,38 @@ async function bootstrap() {
     });
   }
 
+  // Blender model when the level has the kit and the kit has the type, else the built-in shape
+  function makeProp(type, def) {
+    return (modelKit && createKitProp(modelKit, type)) || createProp(type, def, assets);
+  }
+
+  function makeVehicle(type, def, paint) {
+    return modelKit && (type === 'auto' || type === 'erickshaw')
+      ? createKitVehicle(modelKit, type, paint)
+      : createVehicle(type, def, assets);
+  }
+
+  /** Kit of a level; when it is still on its way the level is rebuilt on arrival, unless a ride has begun. */
+  function kitForLevel(lvl) {
+    if (!kitAllowed || !lvl.streetProfile?.modelKit) return null;
+    const ready = getKanpurKit();
+    if (!ready) {
+      loadKanpurKit().then((k) => {
+        if (k && !disposed && !modelKit && activeLevel.id === lvl.id && fsm.getState() === STATES.MENU) {
+          loadLevelScene(lvl.id);
+        }
+      });
+    }
+    return ready;
+  }
+
   function loadLevelScene(levelId, { preservePose = null } = {}) {
     const lvl = getLevelById(levelId) || LEVELS[0];
     activeLevel = lvl;
     currentLevelId = lvl.id;
 
     clearLevelScene();
+    modelKit = kitForLevel(lvl);
 
     const q = QUALITY_TIERS[qualityTier];
     worldGroup = new THREE.Group();
@@ -2101,6 +2146,7 @@ async function bootstrap() {
       const cGroup = new THREE.Group();
       cGroup.position.set(0, 0, chunk.zStart);
       const disposables = [];
+      let street = null;
 
       const roadChunk = adaptChunkForWorld(chunk, activeLayout);
       const roadSeg = createRoadSegment(roadChunk, assets, qualityTier);
@@ -2117,6 +2163,12 @@ async function bootstrap() {
         disposables.push(bldg);
       }
 
+      if (modelKit) {
+        street = createKitStreet(modelKit, chunk, qualityTier);
+        cGroup.add(street.group);
+        disposables.push(street);
+      }
+
       if (chunk.index === 2 && activeLevel.streetProfile?.landmark) {
         const landmark = createRouteLandmark(activeLevel.streetProfile.landmark, -1);
         if (landmark) {
@@ -2128,7 +2180,7 @@ async function bootstrap() {
 
       // Sidewalk ambient chai tapris & streetlamps on bazaar chunks
       if (!chunk.isBridge && !chunk.isSpawnChunk && !chunk.isDropChunk) {
-        const lampCount = qualityTier === 'low' ? 1 : 2;
+        const lampCount = modelKit ? 0 : qualityTier === 'low' ? 1 : 2; // the kit street has its own
         const moodId = activeLevel.mood?.id;
         for (let i = 0; i < lampCount; i += 1) {
           const side = (chunk.index + i) % 2 === 0 ? -1 : 1;
@@ -2141,8 +2193,8 @@ async function bootstrap() {
         }
         if (chunk.index % 3 === 1 && !chunk.isGaliSplit) {
           const tapriSide = chunk.index % 2 === 0 ? 1 : -1;
-          const tapri = createProp('chai_tapri', { tier: qualityTier, mood: moodId }, assets);
-          tapri.group.position.set(tapriSide * (ROAD_HALF_WIDTH + 1.85), 0, -30);
+          const tapri = makeProp('chai_tapri', { tier: qualityTier, mood: moodId });
+          tapri.group.position.set(tapriSide * (ROAD_HALF_WIDTH + 1.85), modelKit ? 0.22 : 0, -30);
           tapri.group.rotation.y = tapriSide === -1 ? Math.PI / 2 : -Math.PI / 2;
           cGroup.add(tapri.group);
           disposables.push(tapri);
@@ -2156,6 +2208,7 @@ async function bootstrap() {
         zStart: chunk.zStart,
         zEnd: chunk.zEnd,
         disposables,
+        street,
       });
     }
 
@@ -2188,7 +2241,7 @@ async function bootstrap() {
         continue;
       }
 
-      const prop = createProp(obs.type, { tier: qualityTier, mood: activeMoodId }, assets);
+      const prop = makeProp(obs.type, { tier: qualityTier, mood: activeMoodId });
       prop.group.position.set(obs.x, 0, obs.z);
       prop.group.rotation.y = obs.rotation ?? 0;
       worldGroup.add(prop.group);
@@ -2232,7 +2285,7 @@ async function bootstrap() {
       coinPlacements.push({ id: `coin_${sc.id}_3`, x: sc.x, z: sc.zExit + 6 });
     }
     for (const cp of coinPlacements) {
-      const prop = createProp('coin_pickup', { tier: qualityTier, mood: activeMoodId }, assets);
+      const prop = makeProp('coin_pickup', { tier: qualityTier, mood: activeMoodId });
       prop.group.position.set(cp.x, 0.32, cp.z);
       worldGroup.add(prop.group);
       const handle = physics.addSensorBox({
@@ -2255,7 +2308,7 @@ async function bootstrap() {
       if (trafficCount >= q.maxTraffic) break;
       trafficCount += 1;
 
-      const vehicle = createVehicle(
+      const vehicle = makeVehicle(
         sp.type,
         {
           tier: qualityTier,
@@ -2263,7 +2316,7 @@ async function bootstrap() {
           roadHalfWidth: ROAD_HALF_WIDTH,
           palette: rng.pick(['saffron', 'teal', 'royal']),
         },
-        assets,
+        trafficCount,
       );
       const yaw = sp.direction === -1 ? 0 : Math.PI; // forward is -Z; oncoming faces +Z
       vehicle.group.position.set(sp.x, 0, sp.z);
@@ -2306,8 +2359,10 @@ async function bootstrap() {
 
     // 6. Horn-Reactive Animals (gaay/kutta) & Traffic Cops
     for (const an of activeLayout.animals ?? []) {
-      const entity = createEntity(
-        an.type,
+      const makeAnimal = modelKit && (an.type === 'gaay' || an.type === 'kutta')
+        ? (def) => createAnimal(modelKit, an.type, { ...def, look: animalRecords.length % 4 })
+        : (def) => createEntity(an.type, def, assets);
+      const entity = makeAnimal(
         {
           x: an.x,
           y: 0,
@@ -2317,7 +2372,6 @@ async function bootstrap() {
           edgeX: 6.4,
           tier: qualityTier,
         },
-        assets,
       );
       entity.group.position.set(an.x, 0, an.z);
       worldGroup.add(entity.group);
@@ -2344,7 +2398,7 @@ async function bootstrap() {
       if (chunk.isBridge || chunk.isGaliSplit) continue;
       if (pedIdx % q.pedestrianStride === 0) {
         const side = pedIdx % 2 === 0 ? -1 : 1;
-        const ped = createEntity(
+        const ped = modelKit ? null : createEntity(
           'pedestrian',
           {
             x: side * (ROAD_HALF_WIDTH + 1.5),
@@ -2354,14 +2408,18 @@ async function bootstrap() {
           },
           assets,
         );
-        ped.group.position.set(side * (ROAD_HALF_WIDTH + 1.5), 0, chunk.zStart - 22);
-        ped.group.rotation.y = side === -1 ? Math.PI / 2 : -Math.PI / 2;
-        worldGroup.add(ped.group);
-        pedestrianRecords.push({ entity: ped, z: chunk.zStart - 22 });
-        staticDecorHandles.push(ped);
+        if (ped) {
+          ped.group.position.set(side * (ROAD_HALF_WIDTH + 1.5), 0, chunk.zStart - 22);
+          ped.group.rotation.y = side === -1 ? Math.PI / 2 : -Math.PI / 2;
+          worldGroup.add(ped.group);
+          pedestrianRecords.push({ entity: ped, z: chunk.zStart - 22 });
+          staticDecorHandles.push(ped);
+        }
       }
       pedIdx += 1;
     }
+
+    if (modelKit) addKitPeople();
 
     // 7b. Ambient Kanpur Sightline Life (non-duplicating, clear center lane)
     // Populates the opening bazaar & main-road views so L1 feels genuinely alive
@@ -2401,10 +2459,10 @@ async function bootstrap() {
 
       const addAmbientVehicle = (id, type, x, z, direction, speed, palette) => {
         if (!isClear(x, z, 8.5)) return;
-        const vehicle = createVehicle(
+        const vehicle = makeVehicle(
           type,
           { tier: qualityTier, baseX: x, roadHalfWidth: ROAD_HALF_WIDTH, palette },
-          assets,
+          trafficRecords.length,
         );
         const yaw = direction === -1 ? 0 : Math.PI;
         vehicle.group.position.set(x, 0, z);
@@ -2439,7 +2497,7 @@ async function bootstrap() {
 
       const addAmbientCurbThela = (id, x, z, rotY) => {
         if (!isClear(x, z, 6.0)) return;
-        const prop = createProp('sabzi_thela', { tier: qualityTier, mood: activeMoodId }, assets);
+        const prop = makeProp('sabzi_thela', { tier: qualityTier, mood: activeMoodId });
         prop.group.position.set(x, 0, z);
         prop.group.rotation.y = rotY;
         worldGroup.add(prop.group);
@@ -2459,7 +2517,7 @@ async function bootstrap() {
       };
 
       const addAmbientPedestrian = (x, z, variant, rotY) => {
-        if (z > -16 || z < -(activeLayout.lengthM - 24)) return;
+        if (modelKit || z > -16 || z < -(activeLayout.lengthM - 24)) return;
         const ped = createEntity('pedestrian', { x, z, variant, tier: qualityTier }, assets);
         ped.group.position.set(x, 0, z);
         ped.group.rotation.y = rotY;
@@ -2537,6 +2595,47 @@ async function bootstrap() {
     updateChunkCulling(bikeState.z);
   }
 
+  /** Gupta ji at his tea cart by the start, then people walking and standing along both footpaths. */
+  function addKitPeople() {
+    const place = (variant, opts) => {
+      const ped = createPerson(modelKit, variant, opts);
+      worldGroup.add(ped.group);
+      pedestrianRecords.push({ entity: ped, z: opts.z });
+      staticDecorHandles.push(ped);
+    };
+    const cart = makeProp('chai_tapri', {});
+    cart.group.position.set(8.75, 0.22, -21);
+    cart.group.rotation.y = -Math.PI / 2;
+    worldGroup.add(cart.group);
+    place('gupta', { x: 8.75, z: -18.7, yaw: -Math.PI * 0.4 });
+
+    const cast = ['casual', 'saree', 'kurta', 'salwar'];
+    const perSide = qualityTier === 'high' ? 3 : qualityTier === 'medium' ? 2 : 1;
+    let n = 0;
+    for (const chunk of activeLayout.chunks) {
+      for (const side of [-1, 1]) {
+        for (let i = 0; i < perSide; i += 1) {
+          const z = chunk.zStart - 11 - (i * 36) / perSide - ((n * 7) % 5);
+          n += 1;
+          const inGali = chunk.shortcutSide === side;
+          const byStall = chunk.index % 3 === 1 && Math.abs(z - chunk.zStart + 30) < 9;
+          const byCart = chunk.index === 0 && side > 0 && z > -30;
+          if (inGali || byCart) continue;
+          const walks = n % 3 !== 0 && !byStall && chunk.type !== 'chauraha_busy';
+          place(cast[(n + (side > 0 ? 1 : 0)) % 4], {
+            x: side * (walks ? 9.15 : 9.35),
+            z: byStall ? z + 7 : z,
+            look: (n * 3 + chunk.index) % 4,
+            yaw: (side * (n % 2 ? 1 : -1) * Math.PI) / 2,
+            walk: walks ? 7 : 0,
+            dir: n % 2 ? 1 : -1,
+            speed: 0.8 + (n % 4) * 0.12,
+          });
+        }
+      }
+    }
+  }
+
   function updateChunkCulling(focusZ) {
     const q = QUALITY_TIERS[qualityTier];
     const minZ = focusZ - q.cullAhead;
@@ -2544,6 +2643,7 @@ async function bootstrap() {
 
     for (const rec of chunkRecords) {
       rec.group.visible = rec.zStart >= minZ && rec.zEnd <= maxZ;
+      if (rec.group.visible) rec.street?.setDetail(camera.position.z - rec.zStart, q.kitStreetM);
     }
     for (const rec of trafficRecords) {
       const gz = rec.vehicle.group.position.z;
@@ -3062,6 +3162,11 @@ async function bootstrap() {
       }
     }
 
+    // People of the model kit walk in every state; those out of sight wait
+    if (modelKit) {
+      for (const r of pedestrianRecords) if (r.entity.group.visible) r.entity.update(dt);
+    }
+
     // Animate coin spinners regardless of menu/playing
     for (const c of coinRecords) {
       if (!c.collected && c.prop?.group?.userData?.spinner) {
@@ -3392,6 +3497,7 @@ async function bootstrap() {
 
   function updateCamerasAndLights(dt) {
     const state = fsm.getState();
+    setViewer(camera.position, QUALITY_TIERS[qualityTier].kitDetailM);
 
     // Update sky dome & distant skyline silhouette ring centered on camera
     skyDome.mesh.position.set(camera.position.x, 0, camera.position.z);
@@ -3698,6 +3804,12 @@ async function bootstrap() {
     };
 
     switch (name) {
+      case 'custom': // free camera for checking models: { pos, look, fov, bike: [x, z] }
+        fsm.reset(STATES.PLAYING);
+        if (opts.bike) placeBike(opts.bike[0], opts.bike[1]);
+        shotCameraOverride = { pos: opts.pos, look: opts.look, fov: opts.fov };
+        break;
+
       case 'menu':
         fsm.reset(STATES.MENU);
         placeBike(0, -4, 0, 0);
@@ -3937,7 +4049,10 @@ async function bootstrap() {
         const z = bikeState.z - (payload?.distance ?? 10);
         const x = payload?.x ?? bikeState.x;
         const kind = payload?.type === 'kutta' ? 'kutta' : 'gaay';
-        const entity = createEntity(kind, { x, y: 0, z, facing: 1, edgeX: 6.4, tier: qualityTier }, assets);
+        const def = { x, y: 0, z, facing: 1, edgeX: 6.4, tier: qualityTier };
+        const entity = modelKit && (kind === 'gaay' || kind === 'kutta')
+          ? createAnimal(modelKit, kind, def)
+          : createEntity(kind, def, assets);
         entity.group.position.set(x, 0, z);
         worldGroup.add(entity.group);
         const b = entity.getBounds();

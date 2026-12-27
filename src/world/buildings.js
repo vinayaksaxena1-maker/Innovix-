@@ -3150,7 +3150,8 @@ export function createBuildingBlock(chunk = {}, side = 1, assets = null, rng = n
   );
   const houseScale = new THREE.Vector3(1, 1, 1);
 
-  for (const span of solidSpans) {
+  // With the Blender kit the houses come from world/kanpur/street.js; wires, bunting and skyline stay here
+  for (const span of chunk?.modelKit ? [] : solidSpans) {
     const segments = subdivideSpan(span, rand);
     for (let si = 0; si < segments.length; si += 1) {
       const seg = segments[si];

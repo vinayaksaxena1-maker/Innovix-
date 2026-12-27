@@ -3443,7 +3443,7 @@ export function createRoadSegment(chunk = {}, assets = {}, tier = 'medium') {
   addSpeedBreakers(group, chunk?.speedBreakers ?? [], chunk, res, rng, length);
 
   // 7. Overhanging neem & peepal shade trees casting dappled shadows
-  if (!isBridge) {
+  if (!isBridge && !chunk?.modelKit) {
     addShadeTrees(group, res, rng, {
       ...opts,
       leftGaps,

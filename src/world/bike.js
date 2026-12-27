@@ -4,7 +4,7 @@
  * Conventions:
  * - Forward along -Z, rear along +Z, up along +Y.
  * - Ground contact strictly at y = 0 (bottom of both tires tangent to y = 0).
- * - Zero imports from other src/world/* modules.
+ * - Only world import: the Blender-built rider (kanpur/rider.js).
  * - Distinct multi-part PBR silhouettes for:
  *     1. `splendor_desi` — orange delivery commuter w/ teal & cream stripes (hero bike)
  *     2. `pulsing_150`   — sporty crimson & gunmetal streetfighter fairing
@@ -13,6 +13,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { loadRider } from './kanpur/rider.js';
 
 const FONT_FAMILY = 'Noto Sans Devanagari';
 const UP_AXIS = new THREE.Vector3(0, 1, 0);
@@ -834,6 +835,7 @@ const BIKE_MODELS = Object.freeze({
     tail: [0, 0.795, -1.036],
     plate: [0, 0.625, -1.075],
     hasBox: true,
+    rider: true, // Bablu, modelled on this bike
   }),
   default: Object.freeze({
     url: './models/grab3d/motorcycle.glb',
@@ -2591,6 +2593,7 @@ export function createBike(spec = {}, assets = null) {
   let glbRearWheel = null;
   let glbSteering = null;
   let glbLoaded = false;
+  let glbRider = null;
 
   if (assets && typeof assets.loadGLB === 'function') {
     const bikeModel = BIKE_MODELS[profile.id] ?? BIKE_MODELS.default;
@@ -2704,6 +2707,14 @@ export function createBike(spec = {}, assets = null) {
         }
         updateArmIK();
         glbLoaded = true;
+        if (!bikeModel.rider) return undefined;
+        return loadRider().then((rider) => {
+          if (disposed) return;
+          model.add(rider.model);
+          for (const part of [riderRoot, armSegIM, elbowIM, handIM]) part.visible = false;
+          glbRider = rider;
+          glbRider.update({ pivot: glbSteering.position });
+        });
       })
       .catch(() => {
         // Keep procedural bike safely on any load error
@@ -2790,7 +2801,8 @@ export function createBike(spec = {}, assets = null) {
     headPivot.rotation.x = tuck * 0.45;
 
     // Keep rider hands locked cleanly onto live steered handlebar grips
-    updateArmIK();
+    if (glbRider) glbRider.update({ steer: currentSteer, pivot: glbSteering.position, tuck: tuck - bumpOffset * 0.6, lean: currentLean });
+    else updateArmIK();
 
     // 6. Horn expanding sound-wave ring pulse
     if (hornTimer > 0) {
@@ -2859,6 +2871,7 @@ export function createBike(spec = {}, assets = null) {
   function dispose() {
     if (disposed) return;
     disposed = true;
+    glbRider?.dispose();
     for (const im of [armSegIM, elbowIM, handIM]) {
       try {
         im.dispose();

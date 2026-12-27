@@ -129,7 +129,7 @@ Batch 1 se 4 tak bante hi **Level 1 ka lagbhag sab saamaan** taiyar hai.
 
 ## Baad mein line up ho sake, iske pakke niyam
 
-1. Naam upar wali ID; file `public/models/kanpur/<id>.glb`, script `tools/blender/`.
+1. Naam upar wali ID; script `tools/blender/`, poora model `tools/blender/models/<id>.glb`. Game ki halki copy `python tools/pack_models.py` se `public/models/kanpur/` mein banti hai.
 2. Naap metre mein, zameen `y = 0` par, origin beech mein, saamna +Z.
 3. Lambai-chaudai game ke abhi wale object jitni, taaki takkar aur mushkil na badle.
 4. Hilne wale hisse alag node: `wheel_*`, `steering`, `siren`, `head`, `arm_l`, `arm_r`.
